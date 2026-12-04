@@ -28,17 +28,20 @@ const zips = new Map([
   ['cpcesp/all.zip', [['Prereleases/CPCESP.0.90.pr4.bin', 934896, true], ['Prereleases/CPCESP.0.90.pr5.bin', 988192, true],
                       ['readme.txt', 1200, true]]],
 ]);
+// the version of version.txt runs on the board; the next minor one is "new" on GitHub
+const CUR = fs.readFileSync(path.join(ROOT, 'version.txt'), 'utf8').trim().replace(/-.*/, '');
+const NEXT = CUR.replace(/^(\d+)\.(\d+)\..*/, (m, a, b) => `${a}.${Number(b) + 1}.0`);
 // versions on GitHub, as /api/github/scan answers
 const offers = [
-  { target: 'loader', repo: 'bmo00/loader-retroespmachine', tag: 'v1.2.0', version: '1.2.0', asset: 'loader-update-1.2.0.bin', size: 369248, date: '2026-12-20', prerelease: false, sha256: true, state: 'new' },
-  { target: 'network', repo: 'bmo00/loader-retroespmachine', tag: 'v1.2.0', version: '1.2.0', asset: 'network-1.2.0.bin', size: 988160, date: '2026-12-20', prerelease: false, sha256: true, state: 'new' },
+  { target: 'loader', repo: 'bmo00/loader-retroespmachine', tag: `v${NEXT}`, version: `${NEXT}`, asset: `loader-update-${NEXT}.bin`, size: 369248, date: '2026-12-20', prerelease: false, sha256: true, state: 'new' },
+  { target: 'network', repo: 'bmo00/loader-retroespmachine', tag: `v${NEXT}`, version: `${NEXT}`, asset: `network-${NEXT}.bin`, size: 988160, date: '2026-12-20', prerelease: false, sha256: true, state: 'new' },
   { target: 'espectrum', repo: 'EremusOne/ESPectrum', tag: 'v1.4.15', version: '1.4.15', asset: 'ESPectrum.1.4.15.bin', size: 1655840, date: '2026-03-01', prerelease: false, sha256: true, state: 'new' },
   { target: 'espectrum', repo: 'EremusOne/ESPectrum', tag: 'v1.4.11', version: '1.4.11', asset: 'ESPectrum.1.4.11.bin', size: 1649312, date: '2025-08-11', prerelease: false, sha256: true, state: 'on_card' },
   { target: 'cpcesp', repo: 'EremusOne/CPCESP_alpha', tag: '0.85', version: '0.85', asset: 'CPCESP.0.85.bin', size: 926128, date: '2025-06-13', prerelease: false, sha256: true, state: 'on_card' },
   { target: 'cpcesp', repo: 'EremusOne/CPCESP_alpha', tag: '0.84.1', version: '0.84.1', asset: 'CPCESP.0.84.1.bin', size: 930096, date: '2024-07-07', prerelease: false, sha256: false, state: 'new' },
 ].map((o, id) => ({ id, ...o }));
 let scanned = false, scanning = 0;
-let version = '1.1.0', loader = '1.1.0', down = 0;  // down: the board is restarting until then
+let version = `${CUR}`, loader = `${CUR}`, down = 0;  // down: the board is restarting until then
 const json = (res, code, body) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(body)); };
 
 const server = http.createServer((req, res) => {
@@ -136,9 +139,9 @@ const server = http.createServer((req, res) => {
   // app images: header, app description with version and project name
   const appImage = (project, v) => { const b = Buffer.alloc(4096); b[0] = 0xE9; b.writeUInt32LE(0xABCD5432, 32);
                                      b.write(v, 48); b.write(project, 80); return b; };
-  const newLoader = path.join(tmp, 'loader-update-1.2.0.bin'), newNetwork = path.join(tmp, 'network-1.2.0.bin');
-  fs.writeFileSync(newLoader, appImage('esp32-loader', '1.2.0'));
-  fs.writeFileSync(newNetwork, appImage('loader-network', '1.2.0'));
+  const newLoader = path.join(tmp, `loader-update-${NEXT}.bin`), newNetwork = path.join(tmp, `network-${NEXT}.bin`);
+  fs.writeFileSync(newLoader, appImage('esp32-loader', `${NEXT}`));
+  fs.writeFileSync(newNetwork, appImage('loader-network', `${NEXT}`));
   const browser = await chromium.launch();
   const p = await browser.newPage({ viewport: { width: 1000, height: 780 }, deviceScaleFactor: 2 });
   const errors = [], dialogs = [];
@@ -218,21 +221,21 @@ const server = http.createServer((req, res) => {
   await p.click('#vall');
   await p.waitForFunction(() => document.getElementById('vall').hidden);
   check(offers[2].state === 'on_card', 'all the new emulator versions got');
-  await (await p.$('#vlist tr:has-text("loader-update-1.2.0.bin") button')).click();
-  await p.waitForFunction(() => /1\.2\.0/.test(document.getElementById('vstate').textContent));
-  check(loader === '1.2.0', 'loader installed from GitHub');
-  loader = '1.1.0';
+  await (await p.$(`#vlist tr:has-text("loader-update-${NEXT}.bin") button`)).click();
+  await p.waitForFunction(v => document.getElementById('vstate').textContent.includes(v), NEXT);
+  check(loader === `${NEXT}`, 'loader installed from GitHub');
+  loader = `${CUR}`;
 
   // updates of the loader and of the network app
   dialogs.length = 0;
   await p.setInputFiles('#syspick', newLoader);
-  await p.waitForFunction(() => document.getElementById('versions').textContent.includes('1.2.0'));
-  check(dialogs.some(d => d.includes('1.1.0') && d.includes('1.2.0')), 'loader update asked with versions');
+  await p.waitForFunction(v => document.getElementById('versions').textContent.includes(v), NEXT);
+  check(dialogs.some(d => d.includes(`${CUR}`) && d.includes(`${NEXT}`)), 'loader update asked with versions');
   await p.setInputFiles('#syspick', bad);
   await p.waitForSelector('#sysstate.bad');
   check(true, 'other files refused before sending');
   await p.setInputFiles('#syspick', newNetwork);
-  await p.waitForFunction(() => /1\.2\.0.*1\.2\.0/.test(document.getElementById('versions').textContent), null, { timeout: 30000 });
+  await p.waitForFunction(v => document.getElementById('versions').textContent.split(v).length > 2, NEXT, { timeout: 30000 });
   await p.waitForFunction(() => !document.getElementById('sysstate').textContent.includes('...'), null, { timeout: 30000 });
   check(true, 'network app update, page waits for the restart');
   await p.evaluate(() => { document.getElementById('sysstate').textContent = ''; });

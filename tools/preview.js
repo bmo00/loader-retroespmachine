@@ -427,6 +427,9 @@ function versions(s, offers, sel) {
   foot(s, { keyboard: true });
 }
 
+// the version of version.txt runs on the board; the next minor one is "new" on GitHub (as tools/web_preview.js)
+const CUR = read('version.txt').toString().trim().replace(/-.*/, '');
+const NEXT = CUR.replace(/^(\d+)\.(\d+)\..*/, (m, a, b) => `${a}.${Number(b) + 1}.0`);
 const shots = [
   ['15-marks-es', 'es', s => menu(s, { sel: 0, ver: index(0, '1.4.11'), loaded: 'espectrum-1.4.11', keyboard: true, pads: 2 })],
   ['14-help-pad-it', 'it', s => help(s, true)],
@@ -438,7 +441,7 @@ const shots = [
     ['S_SPLASH_VIDEO', 'CRT 384x288 50Hz', CYAN], ['S_SPLASH_EMULATORS', '3'], ['S_SPLASH_VERSIONS', '54']])],
   ['0-splash-reading-fr', 'fr', s => splash(s, [['S_SPLASH_CARD', '16 GB'], ['S_SPLASH_BOARD', 'TTGO VGA32', CYAN],
     ['S_SPLASH_VIDEO', 'VGA 640x480 60Hz', CYAN], ['S_SPLASH_EMULATORS', '']])],
-  ['readme-versions', 'en', s => versions(s, [['Loader', '1.2.0', 'new'], ['Network', '1.2.0', 'new'], ['Loader', '1.1.0', 'installed'],
+  ['readme-versions', 'en', s => versions(s, [['Loader', NEXT, 'new'], ['Network', NEXT, 'new'], ['Loader', CUR, 'installed'],
     ['ESPectrum', '1.4.15', 'new'], ['ESPectrum', '1.4.11', 'on_card'], ['ESPectrum', '1.3.2', 'on_card'], ['CPCESP', '0.85', 'on_card'],
     ['CPCESP', '0.84.1', 'new']], 3)],
   ['10-flash-es', 'es', s => { menu(s, { sel: 1, ver: index(1, '0.90.pr9'), loaded: 'espectrum-1.4.11' }); step(s, 'S_FLASHING', 'CPCESP.0.90.pr4, desde all.zip', 47); }],
