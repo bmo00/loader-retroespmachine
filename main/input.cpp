@@ -9,6 +9,14 @@ static std::atomic<int> seen(0);
 static std::atomic<bool> padLast(false);
 static std::atomic<bool> keyboard(false);
 static std::atomic<int> padPorts(0);
+// what each port delivered, for the log (inputActivity)
+static std::atomic<int> keysIn[2], padsIn[2], lastIn[2];
+
+static void count(int port, fabgl::VirtualKey vk) {
+  ++keysIn[port];
+  lastIn[port] = vk;
+  if (vk >= fabgl::VK_JOY1LEFT && vk <= fabgl::VK_JOY2Z) ++padsIn[port];
+}
 static bool port1Free = false, port1Started = false;
 
 static fabgl::VirtualKey keyOf(PadButton b) {
@@ -69,6 +77,7 @@ static void port1Task(void * p) {
   fabgl::Keyboard * second = (fabgl::Keyboard *) p;
   // its keys go to the queue of port 0; nothing is kept in its own
   second->onVirtualKey = [](fabgl::VirtualKey * vk, bool down) {
+    count(1, *vk);
     if (*vk >= fabgl::VK_JOY1LEFT && *vk <= fabgl::VK_JOY2Z) padPorts |= 2;
     fabgl::VirtualKey k = translate(*vk, down);
     if (k != fabgl::VK_NONE && port0) port0->injectVirtualKey(k, down);
@@ -87,6 +96,7 @@ void inputBegin(fabgl::PS2Controller & ps2, BoardInfo const & board) {
   port0 = new fabgl::Keyboard;
   ps2.setKeyboard(port0);
   port0->onVirtualKey = [](fabgl::VirtualKey * vk, bool down) {
+    count(0, *vk);
     if (*vk >= fabgl::VK_JOY1LEFT && *vk <= fabgl::VK_JOY2Z) padPorts |= 1;
     *vk = translate(*vk, down);
   };
@@ -101,3 +111,9 @@ void inputStartPort1() {
 }
 
 int inputPadPorts() { return padPorts; }
+
+void inputActivity(int port, int & keys, int & pads, int & last) {
+  keys = keysIn[port & 1];
+  pads = padsIn[port & 1];
+  last = lastIn[port & 1];
+}

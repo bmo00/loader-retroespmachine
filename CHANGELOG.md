@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.3.2] - unreleased
+
+### Internal
+- The log says every 5 seconds, when it changed, how many keys each PS/2 port delivered and how many
+  came from a joystick: to find why a joystick adapter does not reach the menu on some boards.
+
 ## [1.3.1] - 2026-12-04
 
 ### Added

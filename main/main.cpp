@@ -282,6 +282,8 @@ extern "C" void app_main() {
   FingerprintWorker fingerprints;
   int64_t arrowUntil = 0;  // an arrow of the version box is lit until then
   int64_t lastKey = nowMs();  // for the screen saver
+  int64_t activityAt = nowMs() + 5000;  // the PS/2 ports in the log
+  int loggedKeys[2] = { -1, -1 };
   for (;;) {
     bool down = false;
     // fingerprints are computed in small steps while no key is waiting
@@ -291,7 +293,20 @@ extern "C" void app_main() {
     // the screen saver after screensaver= minutes without a key (not while counting down to a boot)
     int64_t saverAt = config.screensaver && countdown <= 0 ? lastKey + config.screensaver * 60000LL : 0;
     if (saverAt) wait = std::max<int>(0, std::min<int64_t>(wait < 0 ? saverAt - nowMs() : wait, saverAt - nowMs()));
+    wait = wait < 0 ? 5000 : std::min(wait, 5000);
     fabgl::VirtualKey k = PS2.keyboard()->getNextVirtualKey(&down, wait);
+    if (nowMs() >= activityAt) {
+      // what reached each PS/2 port, even when no key gets to the menu (diagnosis of adapters)
+      activityAt = nowMs() + 5000;
+      for (int p = 0; p < 2; ++p) {
+        int keys, pads, last;
+        inputActivity(p, keys, pads, last);
+        if (keys != loggedKeys[p]) {
+          loggedKeys[p] = keys;
+          LOG("PS/2 port %d: %d keys since start-up, %d from a joystick, last %d", p, keys, pads, last);
+        }
+      }
+    }
     if (arrowUntil && nowMs() >= arrowUntil) { arrowUntil = 0; ui.versionArrows(-1); }
     if (k != fabgl::VK_NONE) lastKey = nowMs();
     else if (saverAt && nowMs() >= saverAt) {

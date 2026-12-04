@@ -19,6 +19,8 @@ void inputStartPort1();
 int inputPads();
 // ports where a joystick was seen: bit 0 port 0, bit 1 port 1
 int inputPadPorts();
+// for the log: keys delivered by a port since start-up, how many from a joystick, the last one
+void inputActivity(int port, int & keys, int & pads, int & last);
 // a PS/2 keyboard is there: it answered its reset at start-up, or one of its keys arrived since
 bool inputKeyboard();
 // the last key came from a joystick (true) or from a keyboard: the screens name its keys
