@@ -10,10 +10,15 @@
 #include "board.h"
 #include "pad.h"
 
+// port 0 at once (the boot keys need it); port 1 is only prepared
 void inputBegin(fabgl::PS2Controller & ps2, BoardInfo const & board);
+// listens on port 1 too, if the board has it free (ps2_port2 in loader.ini, known later)
+void inputStartPort1();
 
 // pads seen so far: bit 0 pad 1, bit 1 pad 2
 int inputPads();
+// ports where a joystick was seen: bit 0 port 0, bit 1 port 1
+int inputPadPorts();
 // a PS/2 keyboard is there: it answered its reset at start-up, or one of its keys arrived since
 bool inputKeyboard();
 // the last key came from a joystick (true) or from a keyboard: the screens name its keys

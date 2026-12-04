@@ -17,6 +17,7 @@
 #include "sdcard.h"
 #include "board.h"
 #include "input.h"
+#include "capture.h"
 #include "zxkeyboard.h"
 #include "update.h"
 #include "updates.h"
@@ -161,6 +162,7 @@ extern "C" void app_main() {
   if (!sdMount(CARD_KHZ)) restartToMenu();  // the loader asks for the card
   config.load();
   logToCard(config.log);
+  if (config.ps2Port2) inputStartPort1();  // second PS/2 port, unless ps2_port2=off
   // reset reason (esp_system.h): 1 power on, 3 software, 4 panic, 5-7 watchdogs, 9 brownout
   LOG("network app %s, %u bytes free, reset reason %d", esp_ota_get_app_description()->version,
       (unsigned) esp_get_free_heap_size(), (int) esp_reset_reason());
@@ -176,8 +178,11 @@ extern "C" void app_main() {
   updatesConfigure(us);
   ui.lang = config.lang;
   ui.membrane = board.zxKeyboard || board.mcpKeyboard;
+  ui.board = boardShortName(board.board) ? boardShortName(board.board) : "";
+  ui.keyboard = inputKeyboard();
   ui.begin(&PS2, config.video, config.centerX, config.centerY);
   ui.loadImages();
+  captureLock(cardLock, cardUnlock);  // screenshots share the card with the web server
   keyboard = keyboardFor(config.keyboard, config.lang);
   PS2.keyboard()->setLayout(KEYBOARDS[keyboard].layout);
   for (auto e : EMULATOR_KEYS) removePartial(e);  // left by an interrupted transfer
@@ -211,7 +216,10 @@ extern "C" void app_main() {
     if (inputPads() != pads) {
       for (int p = 0; p < 2; ++p) if ((inputPads() & ~pads) >> p & 1) LOG("joystick %d found (ESPjoy)", p + 1);
       pads = inputPads();
+      ui.pads = pads;
+      full = true;
     }
+    if (inputKeyboard() != ui.keyboard) { ui.keyboard = inputKeyboard(); full = true; }
     if (inputPadLast() != ui.pad) { ui.pad = inputPadLast(); full = true; }  // key names of what was used
     int64_t now = esp_timer_get_time() / 1000;
     bool changed = w.state != last.state || w.ip != last.ip || w.ssid != last.ssid || w.lost != last.lost;

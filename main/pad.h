@@ -3,6 +3,7 @@
 // port (input.h), later Bluetooth pads. The screens get the keys they already know (padKey), so a
 // new source needs no change in them.
 //   D-pad: cursor keys   A, X: ENTER   B, C, Y: ESC   START: O (options)   MODE: W (WiFi)
+//   Z: Print Screen (screenshot, capture.h)
 #pragma once
 #include <stdint.h>
 
@@ -11,7 +12,7 @@ enum PadButton { PAD_LEFT, PAD_RIGHT, PAD_UP, PAD_DOWN, PAD_START, PAD_MODE, PAD
 
 // what a button does on the screens
 enum PadKey { PADKEY_NONE, PADKEY_LEFT, PADKEY_RIGHT, PADKEY_UP, PADKEY_DOWN, PADKEY_ENTER, PADKEY_ESCAPE,
-              PADKEY_OPTIONS, PADKEY_WIFI };
+              PADKEY_OPTIONS, PADKEY_WIFI, PADKEY_SCREENSHOT };
 
 PadKey padKey(PadButton b);
 const char * padButtonName(PadButton b);  // for the log: "left", "A"...

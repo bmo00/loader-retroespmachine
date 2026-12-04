@@ -1,4 +1,6 @@
 #include "screen.h"
+#include "capture.h"
+#include "layout.h"
 #include <stdio.h>
 #include <string.h>
 #include <ctype.h>
@@ -74,6 +76,7 @@ void Screen::begin(fabgl::PS2Controller * p, VideoMode m, int centerX, int cente
   // reserves 1024 by default, some KB of RAM)
   fabgl::BitmappedDisplayController::queueSize = 64;
   vga.begin();
+  captureBegin(&vga);  // Print Screen saves the picture (capture.h)
   setMode(m, centerX, centerY);
 }
 
@@ -134,7 +137,7 @@ void Screen::box(int x, int y, int w, int h, RGB888 fill, RGB888 border, int thi
   cv.waitCompletion(false);
 }
 
-void Screen::image(int x, int y, Image const & img) {
+void Screen::image(int x, int y, Image const & img, bool opaque) {
   if (!img.data) return;
   fabgl::Canvas cv(&vga);
   cv.waitCompletion(false);  // nothing queued: the pixels go straight into the frame buffer
@@ -147,6 +150,7 @@ void Screen::image(int x, int y, Image const & img) {
       uint8_t v;
       if (!p.next(v)) return;
       if (v >> 6) line[(ox + x + col) ^ 2] = raw[v & 63];  // alpha 0: transparent
+      else if (opaque) line[(ox + x + col) ^ 2] = raw[0];
     }
   }
 }
@@ -179,35 +183,18 @@ void Screen::checkbox(int x, int y, bool on) {
   if (on) box(x + 2, y + 2, 6, 6, GREEN, GREEN, 0);
 }
 
-std::string Screen::keys(const char * text) {
-  std::string s = text;
-  if (!membrane && !pad) return s;
-  static const char * const MEMBRANE[][2] = { { "ESC", "BREAK" }, { "F1", "EDIT" }, { "TAB", "EXT" } };
-  const char * const PAD[][2] = { { "ENTER", "A" }, { "ENTRÉE", "A" }, { "INVIO", "A" }, { "ESC", "B" },
-    { "SPACE", "A" }, { "ESPACIO", "A" }, { "ESPAÇO", "A" }, { "SPAZIO", "A" }, { "ESPACE", "A" },
-    { "F1", membrane ? "EDIT" : "F1" }, { "TAB", membrane ? "EXT" : "TAB" } };
-  std::vector<std::pair<const char *, const char *>> names;
-  if (pad) for (auto const & n : PAD) names.push_back({ n[0], n[1] });
-  else for (auto const & n : MEMBRANE) names.push_back({ n[0], n[1] });
-  for (auto const & n : names)
-    for (size_t at = 0; (at = s.find(n.first, at)) != std::string::npos; ) {
-      // whole words only
-      size_t end = at + strlen(n.first);
-      bool word = (at == 0 || !isalnum((unsigned char) s[at - 1])) && (end >= s.size() || !isalnum((unsigned char) s[end]));
-      if (word) { s.replace(at, strlen(n.first), n.second); at += strlen(n.second); }
-      else at = end;
-    }
-  return s;
-}
+std::string Screen::keys(const char * text) { return keyNames(text, membrane, pad); }
 
 const char * Screen::tr(Str s) {
   if (!membrane && !pad) return STRINGS[s][lang];
-  // with other key names: built once per string, language and keyboard
-  static std::string cache[S_COUNT];
-  static int cached[S_COUNT];
+  // with other key names: built once per string, language and keyboard; the table only exists
+  // with the membrane or a joystick (the network app needs its memory for HTTPS)
+  struct Entry { std::string text; int key = 0; };
+  static Entry * cache = new Entry[S_COUNT];
+  Entry & e = cache[s];
   int key = lang * 4 + membrane * 2 + pad + 1;
-  if (cached[s] != key) { cache[s] = keys(STRINGS[s][lang]); cached[s] = key; }
-  return cache[s].c_str();
+  if (e.key != key) { e.text = keys(STRINGS[s][lang]); e.key = key; }
+  return e.text.c_str();
 }
 
 int Screen::wrapped(int y, std::string const & s, RGB888 color, int lines, int chars) {
@@ -247,4 +234,35 @@ void Screen::bar(int x, int y, int w, int h, int percent, int & drawn) {
   if (fill > drawn) box(x + 2 + drawn, y + 2, fill - drawn, h - 4, GREEN, GREEN, 0);
   else if (fill < drawn) box(x + 2 + fill, y + 2, drawn - fill, h - 4, BLACK, BLACK, 0);
   drawn = fill;
+}
+
+// 7x9 joystick: knob, stick and base
+void Screen::padMark(int x, int y) {
+  box(x + 2, y, 3, 2, CYAN, CYAN, 0);
+  box(x + 3, y + 2, 1, 4, GREY, GREY, 0);
+  box(x, y + 6, 7, 3, CYAN, CYAN, 0);
+  box(x + 5, y + 5, 1, 1, RED, RED, 0);  // fire button
+}
+
+// 12x7 keyboard: frame, three rows of keys
+void Screen::keyboardMark(int x, int y) {
+  box(x, y, 12, 7, BLACK, CYAN);
+  for (int r = 0; r < 2; ++r)
+    for (int k = 0; k < 4; ++k) box(x + 2 + k * 2 + r, y + 2 + r * 2, 1, 1, GREY, GREY, 0);
+  box(x + 3, y + 5, 6, 1, GREY, GREY, 0);  // space bar
+}
+
+void Screen::foot() {
+  const RGB888 stripes[4] = { RED, YELLOW, GREEN, CYAN };
+  box(0, 214, 320, 26, BLACK, BLACK, 0);
+  for (int i = 0; i < 4; ++i) box(0, 214 + i, 320, 1, stripes[i], stripes[i], 0);
+  int x = 34;  // the marks end there, right before the board name
+  for (int p = 1; p >= 0; --p)
+    if (pads >> p & 1) { x -= 7; padMark(x, 220); x -= 3; }
+  if (keyboard) { x -= 12; keyboardMark(x, 221); }
+  text(38, 220, board.empty() ? tr(S_BOARD_SHORT_UNKNOWN) : board, WHITE, true);
+  text(38, 230, VIDEO_INFO[mode].name, GREY, true);
+  text(318 - 19 * 6, 230, "retroespmachine.com", CYAN, true);
+  std::string v = std::string("v") + esp_ota_get_app_description()->version;
+  text(318 - (int) v.size() * 6, 220, v, GREY, true);
 }

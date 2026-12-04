@@ -18,7 +18,7 @@ enum Str {
   S_STARTING, S_SETTINGS_EMPTY, S_FROM, S_SAVED_COPY, S_NET_INSTALL, S_NET_START, S_BOARD, S_UNKNOWN_BOARD,
   S_OPT_AUTOBOOT, S_OPT_SCAN, S_OPT_CENTER_X, S_OPT_CENTER_Y, S_OFF, S_BOARD_SHORT_UNKNOWN,
   S_NO_VERSIONS, S_NEEDS_PSRAM, S_NO_ZX_KEYBOARD, S_OLD_LAYOUT, S_ERR_PSRAM, S_OPT_PRERELEASES,
-  S_F_VIDEO, S_F_HELP, S_F_FILTER,
+  S_F_VIDEO, S_F_HELP, S_F_FILTER, S_OPT_JOYSYNC, S_OPT_SAVER, S_MINUTES,
   S_SPLASH_TITLE, S_SPLASH_CARD, S_SPLASH_BOARD, S_SPLASH_VIDEO, S_SPLASH_EMULATORS, S_SPLASH_VERSIONS, S_COUNT
 };
 
@@ -122,6 +122,9 @@ static const char * const STRINGS[S_COUNT][LANG_COUNT] = {
   { "Video", "Vídeo", "Vídeo", "Video", "Vidéo" },
   { "Help", "Ayuda", "Ajuda", "Aiuto", "Aide" },
   { "Filter", "Filtro", "Filtro", "Filtro", "Filtre" },
+  { "Turn on the DB9 joystick in ESPectrum", "Activar el mando DB9 en ESPectrum", "Ativar o joystick DB9 no ESPectrum", "Attiva il joystick DB9 in ESPectrum", "Activer le joystick DB9 dans ESPectrum" },
+  { "Screen saver", "Salvapantallas", "Proteção de ecrã", "Salvaschermo", "Économiseur d'écran" },
+  { "%d min", "%d min", "%d min", "%d min", "%d min" },
   { "Starting up", "Iniciando", "A iniciar", "Avvio in corso", "Démarrage" },
   { "SD card", "Tarjeta SD", "Cartão SD", "Scheda SD", "Carte SD" },
   { "Board", "Placa", "Placa", "Scheda", "Carte" },

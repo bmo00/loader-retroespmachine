@@ -119,6 +119,11 @@ function menu(s, { sel, ver, loaded, countdown, video = 'VGA 400x300 60Hz', boar
   const e = LIST[sel];
   s.box(4, 151, 312, 34, BLACK, AMBER);
   if (e.versions.length > 1) { s.tri(14, 162, 2, AMBER); s.tri(14, 174, 3, AMBER); }
+  // Ui::positionBar: where the version is among them
+  if (e.versions.length > 1) {
+    const thumb = Math.max(3, Math.floor(27 / e.versions.length)), top = 155 + Math.floor((27 - thumb) * ver / (e.versions.length - 1));
+    s.fill(307, 155, 3, 27, DIM); s.fill(307, top, 3, thumb, AMBER);
+  }
   s.centered(160, 155, `${s.tr('S_VERSION')}: ${e.versions[ver]}`, WHITE);
   const v = e.versions[ver], bad = incompatible(e.key, v), isLoaded = loaded === `${e.key}-${v}`;
   const kind = s.tr(bad ? 'S_INCOMPATIBLE' : ['S_STAGE_ALPHA', 'S_STAGE_BETA', 'S_STAGE_PRERELEASE', 'S_STAGE_RC', 'S_STAGE_STABLE'][parseVersion(v).stage]);
@@ -185,33 +190,36 @@ const checkbox = (s, x, y, on) => { s.box(x, y, 10, 10, BLACK, WHITE); if (on) s
 
 // options screen (O), as Ui::options
 // options (O), as Ui::options; values: [verify, sync, log, prereleases, autoboot, scan seconds, centre x, centre y]
+// values: verify, video sync, joystick sync, log, prereleases, autoboot s, screen saver min, scan s,
+// center x, center y (as Ui::options)
 function options(s, sel, values, crt = false) {
   s.fill(0, 0, 320, 240, BLACK);
   s.centered(160, 10, s.tr('S_OPTIONS'), AMBER);
   const NAMES = { en: 'English', es: 'Español', pt: 'Português', it: 'Italiano', fr: 'Français' };
-  const checks = ['S_OPT_VERIFY', 'S_OPT_SYNC', 'S_OPT_LOG', 'S_OPT_PRERELEASES'];
-  const named = ['S_OPT_AUTOBOOT', 'S_OPT_SCAN', 'S_OPT_CENTER_X', 'S_OPT_CENTER_Y'];
-  for (let i = 0; i < 9; i++) {
-    const y = 34 + i * 18, usable = crt || i < 7;
-    if (i === sel) s.box(12, y - 4, 296, 17, DARK, CYAN);
+  const checks = ['S_OPT_VERIFY', 'S_OPT_SYNC', 'S_OPT_JOYSYNC', 'S_OPT_LOG', 'S_OPT_PRERELEASES'];
+  const named = ['S_OPT_AUTOBOOT', 'S_OPT_SAVER', 'S_OPT_SCAN', 'S_OPT_CENTER_X', 'S_OPT_CENTER_Y'];
+  for (let i = 0; i < 11; i++) {
+    const y = 32 + i * 16, usable = crt || i < 9;
+    if (i === sel) s.box(12, y - 4, 296, 16, DARK, CYAN);
     let v;
     if (i === 0) {
-      s.image(24, y - 2, img(`flag_${s.lang}`));
+      s.image(24, y - 3, img(`flag_${s.lang}`));
       s.text(56, y + 1, s.tr('S_OPT_LANGUAGE'), WHITE, true);
       v = NAMES[s.lang];
-    } else if (i <= 4) {
+    } else if (i <= 5) {
       checkbox(s, 26, y, values[i - 1]);
       s.text(44, y + 1, s.tr(checks[i - 1]), values[i - 1] ? WHITE : GREY, true);
       continue;
     } else {
-      s.text(26, y + 1, s.tr(named[i - 5]), usable ? WHITE : GREY, true);
+      s.text(26, y + 1, s.tr(named[i - 6]), usable ? WHITE : GREY, true);
       const n = values[i - 1];
-      v = i === 5 ? (n ? n + ' s' : s.tr('S_OFF')) : i === 6 ? n + ' s' : (n >= 0 ? '+' : '') + n;
+      v = i === 6 ? (n ? n + ' s' : s.tr('S_OFF')) : i === 7 ? (n ? s.tr('S_MINUTES').replace('%d', n) : s.tr('S_OFF'))
+        : i === 8 ? n + ' s' : (n >= 0 ? '+' : '') + n;
     }
     v = `< ${v} >`;
     s.text(300 - v.length * 6, y + 1, v, usable ? CYAN : GREY, true);
   }
-  s.centered(160, 200, s.tr('S_OPT_HELP'), GREY, true);
+  s.centered(160, 212, s.tr('S_OPT_HELP'), GREY, true);
   versionLabel(s);
 }
 
@@ -235,21 +243,44 @@ function videoModes(s, sel, current, sync) {
   versionLabel(s);
 }
 
+// Screen::foot: Spectrum stripe, marks of keyboard and joysticks, board and version; video mode and site
+function foot(s, { board = 'TTGO VGA32', video = 'VGA 400x300 60Hz', keyboard = false, pads = 0 } = {}) {
+  s.fill(0, 214, 320, 26, BLACK);
+  [RED, YELLOW, GREEN, CYAN].forEach((c, i) => s.fill(0, 214 + i, 320, 1, c));
+  // foot: marks right-aligned before the board, which starts at x 38 on both lines
+  let mx = 34;
+  for (let p = 0; p < pads; p++) {
+    mx -= 7;
+    s.fill(mx + 2, 220, 3, 2, CYAN); s.fill(mx + 3, 222, 1, 4, GREY); s.fill(mx, 226, 7, 3, CYAN); s.fill(mx + 5, 225, 1, 1, RED);
+    mx -= 3;
+  }
+  if (keyboard) {
+    mx -= 12;
+    s.box(mx, 221, 12, 7, BLACK, CYAN);
+    for (let r = 0; r < 2; r++) for (let k = 0; k < 4; k++) s.fill(mx + 2 + k * 2 + r, 223 + r * 2, 1, 1, GREY);
+    s.fill(mx + 3, 226, 6, 1, GREY);
+  }
+  s.text(38, 220, board, WHITE, true);
+  s.text(38, 230, video, GREY, true);
+  const version = 'v' + read('version.txt').toString().trim();
+  s.text(318 - version.length * 6, 220, version, GREY, true);
+  s.text(318 - 19 * 6, 230, 'retroespmachine.com', CYAN, true);
+}
+
 // network app, mirrors network/main/netui.cpp
 function netFrame(s) {
   [RED, YELLOW, GREEN, CYAN].forEach((c, i) => s.fill(0, i * 2, 320, 2, c));
   const logo = img('logo');
   s.image(Math.floor((320 - logo.w) / 2), 14, logo);
   s.centered(160, 48, s.tr('N_TITLE'), AMBER);
-  s.centered(160, 226, 'www.retroespmachine.com', CYAN, true);
-  versionLabel(s);
+  foot(s, { keyboard: true });
 }
 // NetUi::searching: the steps of a search on GitHub
 function searching(s, steps) {
   netFrame(s);
   s.fill(0, 48, 320, 13, BLACK);
   s.centered(160, 48, s.tr('N_SEARCHING'), AMBER);
-  s.box(20, 64, 280, 150, BLACK, [85, 85, 85]);
+  s.box(20, 64, 280, 148, BLACK, [85, 85, 85]);
   const TITLE = { clock: s.tr('N_SCAN_CLOCK'), loader: 'Loader', espectrum: 'ESPectrum', cpcesp: 'CPCESP', mspx: 'MSPX' };
   steps.forEach(([what, repo, text, color], i) => {
     const y = 70 + i * 29;
@@ -270,7 +301,7 @@ function download(s, name, percent, line) {
 
 function wifi(s, { ssid, ip, host = 'retroespmachine', receiving, percent, events = [] }) {
   netFrame(s);
-  s.centered(160, 212, s.tr('N_HELP'), GREY, true);
+  s.centered(160, 203, s.tr('N_HELP'), GREY, true);
   s.centered(160, 68, s.tr('N_CONNECTED').replace('%s', ssid), GREEN, true);
   s.centered(160, 98, s.tr('N_OPEN_BROWSER'), GREY, true);
   s.centered(160, 112, `http://${host}.local`, CYAN);
@@ -282,7 +313,7 @@ function wifi(s, { ssid, ip, host = 'retroespmachine', receiving, percent, event
   }
   events.slice(-3).forEach(([what, name], i, a) => {
     const c = what === 'N_REJECTED' ? RED : i === a.length - 1 ? GREEN : GREY;
-    s.centered(160, 176 + (i + 3 - a.length) * 11, s.tr(what).replace('%s', name), c, true);
+    s.centered(160, 172 + (i + 3 - a.length) * 10, s.tr(what).replace('%s', name), c, true);
   });
 }
 function networks(s, list, sel, current) {
@@ -299,7 +330,7 @@ function networks(s, list, sel, current) {
     if (!open) { s.fill(254, y + 3, 7, 6, AMBER); s.box(255, y, 5, 4, on ? DARK : BLACK, AMBER); }
   });
   s.centered(160, 204, s.tr('N_LIST_HELP'), GREY, true);
-  versionLabel(s);
+  foot(s, { keyboard: true });
 }
 
 // a step of the swap with its detail line and progress (Ui::step, Ui::progress)
@@ -351,25 +382,7 @@ function footer(s, { layout, keys, board, video, keyboard = false, pads = 0, fil
     });
     x += widths[ci][2] + gap;
   });
-  [RED, YELLOW, GREEN, CYAN].forEach((c, i) => s.fill(0, 214 + i, 320, 1, c));
-  // foot: marks right-aligned before the board, which starts at x 38 on both lines
-  let mx = 34;
-  for (let p = 0; p < pads; p++) {
-    mx -= 7;
-    s.fill(mx + 2, 220, 3, 2, CYAN); s.fill(mx + 3, 222, 1, 4, GREY); s.fill(mx, 226, 7, 3, CYAN); s.fill(mx + 5, 225, 1, 1, RED);
-    mx -= 3;
-  }
-  if (keyboard) {
-    mx -= 12;
-    s.box(mx, 221, 12, 7, BLACK, CYAN);
-    for (let r = 0; r < 2; r++) for (let k = 0; k < 4; k++) s.fill(mx + 2 + k * 2 + r, 223 + r * 2, 1, 1, GREY);
-    s.fill(mx + 3, 226, 6, 1, GREY);
-  }
-  s.text(38, 220, board, WHITE, true);
-  s.text(38, 230, video, GREY, true);
-  const version = 'v' + read('version.txt').toString().trim();
-  s.text(318 - version.length * 6, 220, version, GREY, true);
-  s.text(318 - 19 * 6, 230, 'retroespmachine.com', CYAN, true);
+  foot(s, { board, video, keyboard, pads });
 }
 
 // Ui::message: the logo and one line (no card, no files)
@@ -411,7 +424,7 @@ function versions(s, offers, sel) {
     s.text(306 - st.length * 6, y, st, color, true);
   });
   s.centered(160, 204, s.tr('N_VERSIONS_HELP'), GREY, true);
-  versionLabel(s);
+  foot(s, { keyboard: true });
 }
 
 const shots = [
@@ -436,7 +449,7 @@ const shots = [
   ['9-wifi-es', 'es', s => wifi(s, { ssid: 'Casa', ip: '192.168.1.57', events: [['N_RECEIVED', 'MSPX.0.28.alpha.bin']] })],
   ['readme-menu', 'en', s => menu(s, { sel: 0, ver: index(0, '1.4.11'), loaded: 'espectrum-1.4.11', countdown: 3, check: 'ok' })],
   ['readme-sd', 'en', s => message(s, 'S_INSERT_SD')],
-  ['readme-options', 'en', s => options(s, 5, [false, true, false, false, 3, 3, 0, 0])],
+  ['readme-options', 'en', s => options(s, 7, [false, true, true, false, false, 3, 5, 3, 0, 0])],
   ['readme-video', 'en', s => videoModes(s, 6, 1, true)],
   ['8-scan-es', 'es', scan],
   ['7-help-es', 'es', help],

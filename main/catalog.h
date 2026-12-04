@@ -68,7 +68,8 @@ enum { FEATURE_NEEDS_PSRAM = 1,   // stops at start-up without PSRAM ("Failed to
        FEATURE_MCP_KEYBOARD = 2 };  // reads the membrane keyboard of the ESPectrum+ ("MCP23017")
 
 // the board the loader runs on, as far as images care (set at start-up)
-struct HostBoard { int psramKB = -1; bool espectrumPlus = false; };  // psramKB -1: not known
+// psramKB -1: not known; zxBoard: ESPectrum or ESPectrum+ (membrane, no second PS/2 port)
+struct HostBoard { int psramKB = -1; bool espectrumPlus = false; bool zxBoard = false; };
 extern HostBoard hostBoard;
 
 // Why a version cannot run on this board, or only partly

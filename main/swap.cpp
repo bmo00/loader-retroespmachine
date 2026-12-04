@@ -1,4 +1,5 @@
 #include "swap.h"
+#include "input.h"
 #include <string.h>
 #include <sys/stat.h>
 #include <algorithm>
@@ -389,6 +390,32 @@ static bool syncVideo(Version const & version, int mode) {
   return e == ESP_OK && now == value;
 }
 
+// ESPectrum reads a joystick adapter (ESPjoy) as its "second PS/2 device" (PS2Dev2: 0 none,
+// 1 keyboard / DB9 adapter, 2 mouse). On the TTGO VGA32 and similar boards 1 opens the second port;
+// on ESPectrum boards, which have the membrane, 1 opens the only PS/2 port. When the loader saw a
+// joystick where ESPectrum would need it (or, on ESPectrum boards, a PS/2 keyboard), 0 becomes 1;
+// any other value is the user's choice and stays.
+static void syncJoystick(Version const & version) {
+  if (emulatorKey(version.id) != "espectrum") return;
+  bool wanted = hostBoard.zxBoard ? (inputPadPorts() & 1) || inputKeyboard() : (inputPadPorts() & 2) != 0;
+  if (!wanted) return;
+  const char * space = videoSpace("espectrum", version.shown());
+  if (!space || nvs_flash_init_partition("nvs") != ESP_OK) return;
+  nvs_handle_t h;
+  esp_err_t e = nvs_open_from_partition("nvs", space, NVS_READWRITE, &h);
+  if (e == ESP_OK) {
+    uint8_t old = 0;
+    esp_err_t r = nvs_get_u8(h, "PS2Dev2", &old);
+    if ((r == ESP_OK && old == 0) || r == ESP_ERR_NVS_NOT_FOUND) {
+      e = nvs_set_u8(h, "PS2Dev2", 1);
+      if (e == ESP_OK) e = nvs_commit(h);
+      LOG("joystick sync espectrum: PS2Dev2 %d -> 1, %s", r == ESP_OK ? old : -1, errName(e).c_str());
+    } else LOG("joystick sync espectrum: PS2Dev2 is %d, left as it is", r == ESP_OK ? old : -1);
+    nvs_close(h);
+  }
+  nvs_flash_deinit_partition("nvs");
+}
+
 Failure resetSettings(Version const & version) {
   std::string nvs = dataDir(version.id) + "/nvs.bin";
   LOG("reset settings of %s", version.id.c_str());
@@ -405,7 +432,7 @@ Failure resetSettings(Version const & version) {
   return NO_FAILURE;
 }
 
-Failure launch(Version const & version, SwapUi & ui, int videoMode) {
+Failure launch(Version const & version, SwapUi & ui, int videoMode, bool joystick) {
   std::string const & name = version.id;
   int64_t started = nowMs();
   LOG("boot %s", name.c_str());
@@ -423,6 +450,7 @@ Failure launch(Version const & version, SwapUi & ui, int videoMode) {
   if (have && name == s.name && src.srcSize == s.srcSize && src.srcMtime == s.srcMtime) {
     ui.step(S_STARTING, shortName(name));  // already in the emulator slot
     if (videoMode >= 0 && !syncVideo(version, videoMode)) ui.notice(S_VIDEO_SYNC_FAIL);
+    if (joystick) syncJoystick(version);
     startFirmware();
   }
   // if saving fails nothing else is touched
@@ -502,6 +530,7 @@ Failure launch(Version const & version, SwapUi & ui, int videoMode) {
   f = restoreNvs(chosen, sum, ui);
   if (failed(f)) return f;
   if (videoMode >= 0 && !syncVideo(version, videoMode)) ui.notice(S_VIDEO_SYNC_FAIL);
+  if (joystick) syncJoystick(version);
   e = esp_partition_get_sha256(slot0(), n.sha);
   if (e != ESP_OK) return fail(S_ERR_VERIFY, e);
   n.phase = READY;

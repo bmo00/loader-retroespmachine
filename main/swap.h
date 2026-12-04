@@ -37,4 +37,6 @@ Failure startNetwork(SwapUi & ui);
 
 // Boots the given firmware. Only returns on failure.
 // videoMode: loader mode to set in the emulator settings, -1 to leave them alone.
-Failure launch(Version const & version, SwapUi & ui, int videoMode);
+// videoMode >= 0: set in the emulator (video_sync); joystick: turn on the joystick adapter in
+// ESPectrum if one was found (joystick_sync)
+Failure launch(Version const & version, SwapUi & ui, int videoMode, bool joystick);

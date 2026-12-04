@@ -40,8 +40,7 @@ void NetUi::frame(std::string const & title) {
   for (int i = 0; i < 4; ++i) box(0, i * 2, 320, 2, stripes[i], stripes[i], 0);
   image((320 - logo.w) / 2, 14, logo);
   centered(160, 48, title, AMBER);
-  centered(160, 226, "www.retroespmachine.com", CYAN, true);
-  version();
+  foot();
 }
 
 void NetUi::message(NStr s, RGB888 color) { message(std::string(t(s)), color); }
@@ -105,7 +104,7 @@ int NetUi::chooseOffer(ScanResult const & r, int sel) {
     if (first > 0) triangle(160, 37, 2, WHITE);
     if (first + ROWS < count) triangle(160, 196, 3, WHITE);
     centered(160, 204, t(N_VERSIONS_HELP), GREY, true);
-    version();
+    foot();
     fabgl::VirtualKeyItem item;
     if (!nextKey(item)) return -1;
     auto k = item.vk;
@@ -125,7 +124,7 @@ void NetUi::status(WifiStatus const & w, std::string const & apPassword, std::st
   if (full) {
     statusBar = -1;
     frame(t(N_TITLE));
-    centered(160, 212, t(N_HELP), GREY, true);
+    centered(160, 203, t(N_HELP), GREY, true);
   }
   const int CHARS = 53;  // small font, whole width
   std::string first, second, state;
@@ -173,7 +172,7 @@ void NetUi::status(WifiStatus const & w, std::string const & apPassword, std::st
       if (a.events[k].what == N_REJECTED || a.events[k].what == N_LOADER_FAILED) c = RED;
       else if (k == (int) a.events.size() - 1) c = GREEN;
     }
-    line(0, 176 + i * 11, CHARS, s, c, true);
+    line(0, 172 + i * 10, CHARS, s, c, true);
   }
 }
 
@@ -189,7 +188,7 @@ void NetUi::transfer(uint32_t done, uint32_t total, int ms) {
 void NetUi::searching(std::vector<ScanStep> const & steps, bool full) {
   if (full) {
     frame(t(N_SEARCHING));
-    box(20, 64, 280, 150, BLACK, RGB888(85, 85, 85), 1);
+    box(20, 64, 280, 148, BLACK, RGB888(85, 85, 85), 1);
   }
   // per step: title and state, the repository under them in small letters
   for (size_t i = 0; i < steps.size() && i < 5; ++i) {
@@ -251,7 +250,7 @@ int NetUi::chooseNetwork(std::vector<Network> const & list, std::string const & 
     if (first > 0) triangle(160, 38, 2, WHITE);
     if (first + ROWS < count) triangle(160, 192, 3, WHITE);
     centered(160, 204, t(N_LIST_HELP), GREY, true);
-    version();
+    foot();
     fabgl::VirtualKeyItem item;
     if (!nextKey(item)) return -1;
     auto k = item.vk;
@@ -282,7 +281,7 @@ bool NetUi::input(std::string const & title, std::string & value, size_t maxLeng
     box(10, 96, 300, 24, BLACK, CYAN, 2);
     text(16, 102, v + "_", WHITE);
     line(0, 170, 53, format(t(N_LAYOUT), KEYBOARDS[keyboard].name), GREY, true);
-    version();
+    foot();
     fabgl::VirtualKeyItem item;
     if (!nextKey(item)) return false;
     switch (item.vk) {

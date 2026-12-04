@@ -14,6 +14,9 @@ struct Config {
   int scanSeconds = 3;           // time on each mode while looking for one, 2 to 10
   bool created = false;          // loader.ini did not exist: first start
   bool videoSync = true;         // also set this video mode in the emulators
+  bool joystickSync = true;      // turn on the joystick adapter in ESPectrum when one was found
+  int screensaver = 5;           // minutes without a key before the screen saver, 0 off
+  bool ps2Port2 = true;          // ps2_port2=auto: listen on the second PS/2 port where it is free
   bool verify = false;           // check firmware fingerprints
   int videoTry = -1;             // mode waiting for confirmation, set by the V key
   Lang lang = LANG_EN;

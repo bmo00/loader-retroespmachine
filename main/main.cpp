@@ -157,6 +157,7 @@ extern "C" void app_main() {
   ui.videoSync = config.videoSync;
   ui.verify = config.verify;
   logToCard(config.log);
+  if (config.ps2Port2) inputStartPort1();  // second PS/2 port, unless ps2_port2=off
   setCardClock(config.sdKHz);
   LOG("version %s, autoboot %d s, video %d, try %d", esp_ota_get_app_description()->version,
       config.autoboot, config.video, config.videoTry);
@@ -168,6 +169,7 @@ extern "C" void app_main() {
   LOG("PS/2 keyboard %s", ui.keyboard ? "found" : "not found yet");
   hostBoard.psramKB = board.psramKB;
   hostBoard.espectrumPlus = board.board == BOARD_ESPECTRUM_PLUS;
+  hostBoard.zxBoard = board.zxKeyboard || board.mcpKeyboard;
   LOG("%s", boardSummary(board).c_str());
 
   // the keys win over everything and need no confirmation: they are the way back to a picture
@@ -279,14 +281,26 @@ extern "C" void app_main() {
 
   FingerprintWorker fingerprints;
   int64_t arrowUntil = 0;  // an arrow of the version box is lit until then
+  int64_t lastKey = nowMs();  // for the screen saver
   for (;;) {
     bool down = false;
     // fingerprints are computed in small steps while no key is waiting
     bool working = !fingerprints.idle(list);
     int wait = working ? 0 : countdown > 0 ? 100 : -1;
     if (arrowUntil) wait = std::max<int>(0, std::min<int64_t>(wait < 0 ? 1000 : wait, arrowUntil - nowMs()));
+    // the screen saver after screensaver= minutes without a key (not while counting down to a boot)
+    int64_t saverAt = config.screensaver && countdown <= 0 ? lastKey + config.screensaver * 60000LL : 0;
+    if (saverAt) wait = std::max<int>(0, std::min<int64_t>(wait < 0 ? saverAt - nowMs() : wait, saverAt - nowMs()));
     fabgl::VirtualKey k = PS2.keyboard()->getNextVirtualKey(&down, wait);
     if (arrowUntil && nowMs() >= arrowUntil) { arrowUntil = 0; ui.versionArrows(-1); }
+    if (k != fabgl::VK_NONE) lastKey = nowMs();
+    else if (saverAt && nowMs() >= saverAt) {
+      LOG("screen saver");
+      ui.screensaver();
+      lastKey = nowMs();
+      ui.menu(list, ver, sel, loaded, 0, true);
+      continue;
+    }
     if (working && k == fabgl::VK_NONE) {
       Version const & shown = list[sel].versions[ver[sel]];
       Version const * finished = fingerprints.step(list, &shown);
@@ -353,9 +367,10 @@ extern "C" void app_main() {
           ui.videoSync = config.videoSync;
           logToCard(config.log);
           if (!config.save()) { ui.error({ S_ERR_SAVE, "loader.ini" }); waitKey(); }
-          LOG("options: language %s, verify %d, video sync %d, log %d, prereleases %d, autoboot %d, scan %d s, center %d %d",
-              LANG_CODE[config.lang], config.verify, config.videoSync, config.log, config.updatePrereleases,
-              config.autoboot, config.scanSeconds, config.centerX, config.centerY);
+          LOG("options: language %s, verify %d, video sync %d, joystick sync %d, log %d, prereleases %d, autoboot %d, "
+              "screen saver %d min, scan %d s, center %d %d", LANG_CODE[config.lang], config.verify, config.videoSync,
+              config.joystickSync, config.log, config.updatePrereleases, config.autoboot, config.screensaver,
+              config.scanSeconds, config.centerX, config.centerY);
           (void) wasVerify;  // fingerprints are always computed; verify only shows them
           break;
         }
@@ -398,7 +413,7 @@ extern "C" void app_main() {
     if (boot) {
       fingerprints.stop();  // the card is needed for flashing
       rememberVersion(list[sel].versions[ver[sel]].id);
-      ui.error(launch(list[sel].versions[ver[sel]], ui, config.videoSync ? config.video : -1));  // only returns on failure
+      ui.error(launch(list[sel].versions[ver[sel]], ui, config.videoSync ? config.video : -1, config.joystickSync));  // only returns on failure
       do { k = PS2.keyboard()->getNextVirtualKey(&down, -1); } while (!down);
       loaded = loadedId();
       PS2.keyboard()->emptyVirtualKeyQueue();

@@ -1,0 +1,50 @@
+# Checks every push and pull request: the FabGL patches apply, the PC tests pass (text widths
+# included), the loader and the network app build, and their sizes stay within
+# tools/size_budget.json (table in the job summary, compared with the latest release).
+# Built without artwork (tools/make_assets.js runs only for releases): the menu shows text instead.
+name: CI
+
+on:
+  push:
+    branches: [main, develop, 'feature/**']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Tests and build
+    runs-on: ubuntu-latest
+    container: espressif/idf:v4.4.8
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Components
+        run: |
+          git clone --depth 1 -b 2.0.17 https://github.com/espressif/arduino-esp32 components/arduino
+          git clone https://github.com/fdivitto/FabGL components/fabgl
+          git -C components/fabgl checkout 484eeac
+          for p in patches/*.patch; do git -C components/fabgl apply "../../$p"; done
+
+      - name: Tests
+        run: |
+          python3 -m pip install --quiet ziglang
+          CXX="python3 -m ziglang c++" tests/run.sh | tee tests.log
+          grep -q "all tests passed" tests.log
+
+      - name: Build
+        run: |
+          . "$IDF_PATH/export.sh" > /dev/null
+          idf.py build
+          idf.py -C network build
+
+      - name: Sizes
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          . "$IDF_PATH/export.sh" > /dev/null
+          python tools/check_sizes.py

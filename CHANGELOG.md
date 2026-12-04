@@ -1,5 +1,31 @@
 # Changelog
 
+## [1.3.1] - 2026-12-04
+
+### Added
+- **Screenshots**: Print Screen (or Z on a joystick) saves the screen as a BMP in
+  `/.loader/screenshots/`, on any screen of the loader and the network app.
+- **Screen saver**: after some minutes without a key in the menu (5 by default, `screensaver`, also
+  in Options), the logo moves over a black screen; any key brings the menu back.
+- **Joystick in ESPectrum**: when the loader found a joystick adapter, booting ESPectrum turns it on
+  in its settings (second PS/2 device: keyboard / DB9 adapter), unless another device is chosen
+  there. `joystick_sync`, also in Options.
+- `ps2_port2=off` keeps the loader away from the second PS/2 port.
+- Version box: a thin bar on its right shows where the version is among the ones shown.
+
+### Changed
+- The network app has the same foot as the menu: Spectrum stripe, keyboard and joysticks, board,
+  video mode, site and version.
+- Options has two more rows (joystick in ESPectrum, screen saver), a bit closer together.
+- Less static memory: the table of texts with other key names (membrane, joystick) is only made
+  when it is needed.
+
+### Internal
+- Every push and pull request is checked on GitHub Actions: FabGL patches, PC tests, build of both
+  apps and sizes against `tools/size_budget.json` and the latest release.
+- A PC test checks that every text fits its place on the screen in every language and with every
+  keyboard.
+
 ## [1.3.0] - 2026-12-04
 
 ### Added

@@ -1,0 +1,66 @@
+#!/usr/bin/env python3
+"""Sizes of the loader and the network app after a build, against tools/size_budget.json and the
+latest release on GitHub. Writes a table (also to the job summary in GitHub Actions); fails when a
+limit is passed, warns when a binary grew more than 2 % since the release.
+  python tools/check_sizes.py          (from the repository, after idf.py build and -C network build)
+"""
+import json, os, subprocess, sys, urllib.request
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+APPS = {  # name: (map, bin, asset name prefix in the releases)
+    "loader": ("build/esp32-loader.map", "build/esp32-loader.bin", "loader-update-"),
+    "network": ("network/build/loader-network.map", "network/build/loader-network.bin", "network-"),
+}
+
+
+def static_ram(map_file):
+    idf_size = os.path.join(os.environ["IDF_PATH"], "tools", "idf_size.py")
+    out = subprocess.run([sys.executable, idf_size, "--json", map_file], capture_output=True, text=True, check=True)
+    return json.loads(out.stdout)["used_dram"]
+
+
+def released():
+    """sizes of the assets of the latest release, {} if not reachable"""
+    repo = os.environ.get("GITHUB_REPOSITORY", "bmo00/loader-retroespmachine")
+    try:
+        with urllib.request.urlopen(f"https://api.github.com/repos/{repo}/releases/latest", timeout=20) as r:
+            data = json.load(r)
+        return data.get("tag_name", ""), {a["name"]: a["size"] for a in data.get("assets", [])}
+    except Exception as e:
+        print(f"latest release not read: {e}", file=sys.stderr)
+        return "", {}
+
+
+def main():
+    budget = json.load(open(os.path.join(ROOT, "tools", "size_budget.json")))
+    tag, assets = released()
+    rows, errors, warnings = [], [], []
+    for name, (map_file, bin_file, prefix) in APPS.items():
+        size = os.path.getsize(os.path.join(ROOT, bin_file))
+        dram = static_ram(os.path.join(ROOT, map_file))
+        before = next((v for k, v in assets.items() if k.startswith(prefix) and k.endswith(".bin")), None)
+        change = f"{size - before:+d}" if before else "-"
+        rows.append(f"| {name} | {size} | {budget[name]['bin']} | {change} | {dram} | {budget[name]['dram']} |")
+        if size > budget[name]["bin"]:
+            errors.append(f"{name}: binary {size} bytes, limit {budget[name]['bin']}")
+        if dram > budget[name]["dram"]:
+            errors.append(f"{name}: static RAM {dram} bytes, limit {budget[name]['dram']}")
+        if before and size > before * 1.02:
+            warnings.append(f"{name}: binary grew {size - before} bytes since {tag}")
+    table = ["| app | binary | limit | since " + (tag or "release") + " | static RAM | limit |",
+             "|---|---|---|---|---|---|"] + rows
+    report = "\n".join(["### Sizes", ""] + table + [""] + [f"- error: {e}" for e in errors] + [f"- warning: {w}" for w in warnings])
+    print(report)
+    summary = os.environ.get("GITHUB_STEP_SUMMARY")
+    if summary:
+        with open(summary, "a") as f:
+            f.write(report + "\n")
+    for w in warnings:
+        print(f"::warning::{w}")
+    for e in errors:
+        print(f"::error::{e}")
+    return 1 if errors else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

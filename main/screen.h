@@ -31,6 +31,12 @@ public:
   // the last key came from a joystick (input.h): texts name its buttons (A for ENTER and SPACE, B for
   // ESC)
   bool pad = false;
+  // the foot of the screens (foot())
+  std::string board;      // short name of the board, empty if unknown
+  int pads = 0;           // joysticks seen (input.h): a mark for each one
+  bool keyboard = false;  // PS/2 keyboard found (input.h): its mark before the joysticks
+  void padMark(int x, int y);
+  void keyboardMark(int x, int y);
 
 protected:
   const char * tr(Str s);
@@ -45,7 +51,8 @@ protected:
   void line(int x, int y, int chars, std::string const & utf8, RGB888 color, bool small);
   void centered(int cx, int y, std::string const & utf8, RGB888 color, bool small = false);
   void box(int x, int y, int w, int h, RGB888 fill, RGB888 border, int thickness = 1);
-  void image(int x, int y, Image const & img);
+  // opaque: transparent pixels painted black (an image that moves leaves nothing behind)
+  void image(int x, int y, Image const & img, bool opaque = false);
   void triangle(int cx, int cy, int dir, RGB888 color);  // dir: 0 left, 1 right, 2 up, 3 down
   void panel();
   // centred in the big font, or in the small one if it does not fit in a panel
@@ -56,6 +63,9 @@ protected:
   // drawn: width painted so far, -1 when the frame is not on the screen yet
   void bar(int x, int y, int w, int h, int percent, int & drawn);
   void clear();
+  // below a Spectrum stripe (y 214): marks of keyboard and joysticks, board and version; video mode
+  // under the board and the site on the right. The screens keep above y 214.
+  void foot();
   VideoMode mode = VIDEO_VGA;
   int ox = 0, oy = 0;  // origin of the 320x240 layout
   fabgl::VGAController vga;  // 64 colours

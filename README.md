@@ -155,6 +155,7 @@ cached in `/.loader/cache`. `tools/check_firmware.py` reports which images fit (
 | V | Video modes |
 | O | Options |
 | C | Thanks screen |
+| Print Screen | Screenshot: `/.loader/screenshots/screen-0001.bmp`, `-0002`... (any screen, also in the network app; the top left corner flashes when it is saved) |
 | W | WiFi transfer |
 | F1 | Help |
 | Ctrl+Alt+Delete, F12 | Restart the loader |
@@ -179,6 +180,8 @@ The first line is the version selected; the second one says, separated by dashes
 | `loaded` (green) | the version now in the flash: it boots at once, without flashing |
 | mark | with *Verify firmwares*, the fingerprint of the image (see [Fingerprints](#fingerprints)) |
 
+On the right of the box, a thin bar shows where the version is among the ones shown.
+
 | Mark | Meaning |
 |---|---|
 | green tick | verified: a confirmed copy (official download, or an image supplied for this project) |
@@ -194,9 +197,11 @@ The first line is the version selected; the second one says, separated by dashes
 | Language | English, Español, Português, Italiano, Français |
 | Verify firmwares (SHA-256 fingerprint) | on / off |
 | Apply the video mode to the emulators | on / off |
+| Turn on the DB9 joystick in ESPectrum | on / off (`joystick_sync`, see [Joysticks](#joysticks-espjoy)) |
 | Write the log file (`/loader.log`) | on / off |
 | Offer test versions from GitHub | on / off (`update_channel`: prereleases among the [versions from GitHub](#versions-from-github)) |
 | Auto boot | off, 1, 2, 3, 5, 10, 15 or 30 seconds (`autoboot`) |
+| Screen saver | off, 1, 2, 5, 10, 15, 30 or 60 minutes without a key in the menu (`screensaver`): the logo moves over a black screen; any key brings the menu back and does nothing else |
 | Seconds on each mode (video search) | 2 to 10 (`scan_seconds`) |
 | Picture position, horizontal and vertical (CRT) | -16 to 16 (`center_x`, `center_y`); the picture moves while it is changed. Only in the CRT modes |
 
@@ -254,6 +259,14 @@ help (F1) adds a column with the buttons of the joystick.
 | B, C, Y | ESC: back, cancel, no |
 | START | options (O) |
 | MODE | WiFi transfer (W) |
+| Z | screenshot (Print Screen) |
+
+With *Turn on the DB9 joystick in ESPectrum* (`joystick_sync=1`), booting ESPectrum after the loader
+found the adapter where ESPectrum needs it (second port on the TTGO VGA32, the PS/2 port on ESPectrum
+boards, where a PS/2 keyboard counts too) sets its *second PS/2 device* (`PS2Dev2`) to *keyboard / DB9
+adapter* if it was *none*. Any other value, a mouse for example, is left as it is. ESPectrum then
+reads the joystick as it would after choosing it in its own menu. `ps2_port2=off` keeps the loader
+away from the second port.
 
 ## WiFi transfer
 W starts the network app, which shows how to reach the board and what it receives. Firmware files
@@ -462,6 +475,9 @@ every option.
 | `video` | `auto`, `vga384_60`, `vga400_60`, `vga720_60`, `vga384_50`, `vga400_50`, `vga720_50`, `crt384`, `crt384_2e`, `crt768`, `vga720x576_50`, or the number | `auto` |
 | `scan_seconds` | time on each mode during the mode search, 2 to 10 | 3 |
 | `video_sync` | 1 writes the video mode into the emulator settings | 1 |
+| `joystick_sync` | 1 turns the joystick adapter on in ESPectrum when the loader found one | 1 |
+| `screensaver` | minutes without a key before the screen saver, 0 never | 5 |
+| `ps2_port2` | `auto` listens on the second PS/2 port where it is free, `off` leaves it alone | `auto` |
 | `center_x`, `center_y` | position of the menu in the CRT modes, -16 to 16 | 0 |
 | `language` | `en`, `es`, `pt`, `it`, `fr` | `en` |
 | `filter` | `all`, `stable`, `rc`, `prerelease`, `beta`, `alpha` | `all` |
@@ -563,6 +579,11 @@ ESP-IDF 4.4.8 with Arduino-ESP32 2.0.17 and FabGL as components:
   in NVS, smaller WiFi buffers). Its page is `network/main/page.html`, built into the app.
 - `sdkconfig.defaults` selects newlib-nano formatting, no IDF log or error name strings and silent
   assertions, to keep the image small.
+- Every push and pull request runs `.github/workflows/ci.yml`: the FabGL patches, the PC tests (also
+  `testTextWidths`, which checks that every text fits its place in every language and with every
+  keyboard, from `main/layout.h`), the build of both apps and `tools/check_sizes.py`, which compares
+  binary sizes and static RAM with [`tools/size_budget.json`](tools/size_budget.json) and with the
+  latest release (table in the job summary; a limit passed fails the run).
 - Releases are built by the GitHub Actions workflow `.github/workflows/release.yml` (Actions ->
   Release -> Run workflow), from a branch, tag or commit. The version is `version.txt`, the tag
   `v<version>`, and the description of the release is the section of that version in

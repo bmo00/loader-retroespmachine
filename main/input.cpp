@@ -1,4 +1,5 @@
 #include "input.h"
+#include "capture.h"
 #include <atomic>
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -7,6 +8,8 @@ static fabgl::Keyboard * port0 = nullptr;  // port 0: its queue is the one the s
 static std::atomic<int> seen(0);
 static std::atomic<bool> padLast(false);
 static std::atomic<bool> keyboard(false);
+static std::atomic<int> padPorts(0);
+static bool port1Free = false, port1Started = false;
 
 static fabgl::VirtualKey keyOf(PadButton b) {
   switch (padKey(b)) {
@@ -18,13 +21,24 @@ static fabgl::VirtualKey keyOf(PadButton b) {
     case PADKEY_ESCAPE:  return fabgl::VK_ESCAPE;
     case PADKEY_OPTIONS: return fabgl::VK_O;
     case PADKEY_WIFI:    return fabgl::VK_W;
+    case PADKEY_SCREENSHOT: return fabgl::VK_PRINTSCREEN;
     default:             return fabgl::VK_NONE;
   }
 }
 
 // a joystick key of FabGL (patches/fabgl-keyboard-joystick.patch) as the key of the screens; other
 // keys as they are. Runs in the task of a keyboard: no logging here (small stack, card access).
-static fabgl::VirtualKey translate(fabgl::VirtualKey vk) {
+static fabgl::VirtualKey translateKey(fabgl::VirtualKey vk);
+
+// Print Screen (keyboard, or Z of a joystick): a screenshot, never a key for the screens
+static fabgl::VirtualKey translate(fabgl::VirtualKey vk, bool down) {
+  fabgl::VirtualKey k = translateKey(vk);
+  if (k != fabgl::VK_PRINTSCREEN) return k;
+  if (down) captureRequest();
+  return fabgl::VK_NONE;
+}
+
+static fabgl::VirtualKey translateKey(fabgl::VirtualKey vk) {
   if (vk < fabgl::VK_JOY1LEFT || vk > fabgl::VK_JOY2Z) {
     if (vk != fabgl::VK_NONE) { padLast = false; keyboard = true; }
     return vk;
@@ -40,7 +54,8 @@ void inputPadButton(int pad, PadButton b, bool down) {
   seen |= 1 << pad;
   padLast = true;
   fabgl::VirtualKey vk = keyOf(b);
-  if (vk != fabgl::VK_NONE) port0->injectVirtualKey(vk, down);
+  if (vk == fabgl::VK_PRINTSCREEN) { if (down) captureRequest(); }
+  else if (vk != fabgl::VK_NONE) port0->injectVirtualKey(vk, down);
 }
 
 int inputPads() { return seen; }
@@ -54,7 +69,8 @@ static void port1Task(void * p) {
   fabgl::Keyboard * second = (fabgl::Keyboard *) p;
   // its keys go to the queue of port 0; nothing is kept in its own
   second->onVirtualKey = [](fabgl::VirtualKey * vk, bool down) {
-    fabgl::VirtualKey k = translate(*vk);
+    if (*vk >= fabgl::VK_JOY1LEFT && *vk <= fabgl::VK_JOY2Z) padPorts |= 2;
+    fabgl::VirtualKey k = translate(*vk, down);
     if (k != fabgl::VK_NONE && port0) port0->injectVirtualKey(k, down);
     *vk = fabgl::VK_NONE;
   };
@@ -65,13 +81,23 @@ static void port1Task(void * p) {
 
 void inputBegin(fabgl::PS2Controller & ps2, BoardInfo const & board) {
   // GPIO 26/27 hold the membrane on ESPectrum boards and the MCP23017 (27) on ESPectrum+
-  bool port1 = !board.zxKeyboard && !board.mcpKeyboard;
+  bool port1 = port1Free = !board.zxKeyboard && !board.mcpKeyboard;
   if (port1) ps2.begin(GPIO_NUM_33, GPIO_NUM_32, GPIO_NUM_26, GPIO_NUM_27);
   else ps2.begin(GPIO_NUM_33, GPIO_NUM_32);
   port0 = new fabgl::Keyboard;
   ps2.setKeyboard(port0);
-  port0->onVirtualKey = [](fabgl::VirtualKey * vk, bool down) { *vk = translate(*vk); };
+  port0->onVirtualKey = [](fabgl::VirtualKey * vk, bool down) {
+    if (*vk >= fabgl::VK_JOY1LEFT && *vk <= fabgl::VK_JOY2Z) padPorts |= 1;
+    *vk = translate(*vk, down);
+  };
   port0->begin(true, true, 0);
   if (port0->isKeyboardAvailable()) keyboard = true;
-  if (port1) xTaskCreate(port1Task, "port1", 3072, new fabgl::Keyboard, 5, nullptr);
 }
+
+void inputStartPort1() {
+  if (!port1Free || port1Started) return;
+  port1Started = true;
+  xTaskCreate(port1Task, "port1", 3072, new fabgl::Keyboard, 5, nullptr);
+}
+
+int inputPadPorts() { return padPorts; }

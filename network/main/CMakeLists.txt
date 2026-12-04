@@ -1,7 +1,7 @@
 set(shared ../../main)
 idf_component_register(SRCS "net_main.cpp" "netui.cpp" "wifi.cpp" "web.cpp" "files.cpp" "update.cpp" "zipedit.cpp" "releases.cpp" "github.cpp" "offers.cpp" "updates.cpp"
                             "${shared}/screen.cpp" "${shared}/config.cpp" "${shared}/logger.cpp"
-                            "${shared}/sdcard.cpp" "${shared}/board.cpp" "${shared}/zxkeyboard.cpp" "${shared}/input.cpp" "${shared}/pad.cpp" "${shared}/video.cpp" "${shared}/binfile.cpp"
+                            "${shared}/sdcard.cpp" "${shared}/board.cpp" "${shared}/zxkeyboard.cpp" "${shared}/input.cpp" "${shared}/capture.cpp" "${shared}/layout.cpp" "${shared}/pad.cpp" "${shared}/video.cpp" "${shared}/binfile.cpp"
                             "${shared}/sha256.cpp" "${shared}/versions.cpp" "${shared}/flashsync.cpp" "${shared}/store.cpp"
                        INCLUDE_DIRS "." "${shared}"
                        REQUIRES driver nvs_flash sdmmc fatfs arduino fabgl app_update bootloader_support spi_flash esp_wifi esp_netif

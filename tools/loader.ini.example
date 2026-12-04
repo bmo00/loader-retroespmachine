@@ -76,6 +76,26 @@ scan_seconds=3
 ; Default: 1
 video_sync=1
 
+; When the loader found a joystick adapter (ESPjoy, see the README), turn it on in ESPectrum before
+; booting it: its "second PS/2 device" setting (PS2Dev2) becomes "keyboard / DB9 adapter" if it was
+; "none". Other values (a mouse) are left alone. Also a checkbox of the O screen.
+;   0 = leave ESPectrum alone, 1 = turn the adapter on
+; Default: 1
+joystick_sync=1
+
+; Minutes without a key in the menu before the screen saver (the logo moving over a black
+; screen; any key brings the menu back). Also in the O screen.
+;   0 = never, 1..60
+; Default: 5
+screensaver=5
+
+; Second PS/2 port (GPIO 26/27, the mouse port of the TTGO VGA32): a joystick adapter or a second
+; keyboard. Only used on boards where those pins are free (not ESPectrum or ESPectrum+, where the
+; adapter goes on the first port).
+;   auto = listen on it, off = leave it alone (for something else plugged there)
+; Default: auto
+ps2_port2=auto
+
 ; Position of the picture in the crt modes (loader only), in pixels. Negative values move it
 ; left / up, positive values right / down. Not used in vga mode.
 ;   -16..16

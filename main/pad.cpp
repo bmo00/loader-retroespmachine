@@ -5,7 +5,7 @@ PadKey padKey(PadButton b) {
     PADKEY_LEFT, PADKEY_RIGHT, PADKEY_UP, PADKEY_DOWN,  // D-pad
     PADKEY_OPTIONS, PADKEY_WIFI,                         // START, MODE
     PADKEY_ENTER, PADKEY_ESCAPE, PADKEY_ESCAPE,          // A, B, C
-    PADKEY_ENTER, PADKEY_ESCAPE, PADKEY_NONE,            // X, Y, Z
+    PADKEY_ENTER, PADKEY_ESCAPE, PADKEY_SCREENSHOT,      // X, Y, Z
   };
   return b >= 0 && b < PAD_BUTTONS ? KEYS[b] : PADKEY_NONE;
 }

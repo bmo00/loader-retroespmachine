@@ -1,3 +1,4 @@
+#include <algorithm>
 #include "config.h"
 #include <ctype.h>
 #include <stdio.h>
@@ -25,6 +26,12 @@ static const char * const TEMPLATE =
   "scan_seconds=3\n"
   "; 1 also sets the video mode in the emulators\n"
   "video_sync=1\n"
+  "; 1 turns on the joystick adapter (ESPjoy) in ESPectrum when the loader found one\n"
+  "joystick_sync=1\n"
+  "; minutes without a key before the screen saver (0 = never)\n"
+  "screensaver=5\n"
+  "; second PS/2 port (GPIO 26/27, joystick adapter or keyboard): auto or off\n"
+  "ps2_port2=auto\n"
   "; 1 checks the firmware fingerprints (SHA-256)\n"
   "verify=0\n"
   "; en, es, pt, it or fr\n"
@@ -142,6 +149,12 @@ void Config::load() {
         scanSeconds = n < 2 ? 2 : (n > 10 ? 10 : n);
       } else if (key == "verify") {
         verify = atoi(value.c_str()) != 0;
+      } else if (key == "joystick_sync") {
+        joystickSync = atoi(value.c_str()) != 0;
+      } else if (key == "screensaver") {
+        screensaver = std::max(0, std::min(60, atoi(value.c_str())));
+      } else if (key == "ps2_port2") {
+        ps2Port2 = value != "off" && value != "0";
       } else if (key == "video_sync") {
         videoSync = atoi(value.c_str()) != 0;
       } else if (key == "log") {
@@ -197,11 +210,12 @@ void Config::load() {
 }
 
 bool Config::save() const {
-  const int KEYS = 17;
+  const int KEYS = 19;
   const char * keys[KEYS] = { "autoboot", "video", "video_try", "language", "log", "filter", "video_sync", "verify",
                               "wifi_ssid", "wifi_password", "wifi_mode", "ap_password", "keyboard",
-                              "scan_seconds", "center_x", "center_y", "update_channel" };
-  char number[12], scan[12], cx[12], cy[12];
+                              "scan_seconds", "center_x", "center_y", "update_channel", "joystick_sync", "screensaver" };
+  char number[12], scan[12], cx[12], cy[12], saver[12];
+  snprintf(saver, sizeof(saver), "%d", screensaver);
   snprintf(number, sizeof(number), "%d", autoboot);
   snprintf(scan, sizeof(scan), "%d", scanSeconds);
   snprintf(cx, sizeof(cx), "%d", centerX);
@@ -211,7 +225,7 @@ bool Config::save() const {
                                 videoSync ? "1" : "0", verify ? "1" : "0",
                                 wifiSsid.c_str(), wifiPassword.c_str(), wifiAccessPoint ? "ap" : "station",
                                 apPassword.c_str(), keyboard.c_str(), scan, cx, cy,
-                                updatePrereleases ? "prerelease" : "stable" };
+                                updatePrereleases ? "prerelease" : "stable", joystickSync ? "1" : "0", saver };
   bool done[KEYS] = {};
 
   std::string text = readAll(INI), out, key, value;

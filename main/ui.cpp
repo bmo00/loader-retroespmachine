@@ -1,5 +1,6 @@
 #include "ui.h"
 #include "menu.h"
+#include "layout.h"
 #include "demo.h"
 #include <new>
 #include "esp_heap_caps.h"
@@ -31,55 +32,21 @@ void Ui::message(Str s) {
   version();
 }
 
-// 7x9 joystick: knob, stick and base
-void Ui::padMark(int x, int y) {
-  box(x + 2, y, 3, 2, CYAN, CYAN, 0);
-  box(x + 3, y + 2, 1, 4, GREY, GREY, 0);
-  box(x, y + 6, 7, 3, CYAN, CYAN, 0);
-  box(x + 5, y + 5, 1, 1, RED, RED, 0);  // fire button
-}
 
-// filter of the menu by its short name: "Filter" when every version shows
-const char * Ui::filterName(int f) {
-  static const char * const SHORT[FILTER_COUNT] = { nullptr, nullptr, "RC", "PR", nullptr, nullptr };
-  if (f == FILTER_ALL) return tr(S_F_FILTER);
-  if (SHORT[f]) return SHORT[f];
-  return tr(f == FILTER_STABLE ? S_STAGE_STABLE : f == FILTER_BETA ? S_STAGE_BETA : S_STAGE_ALPHA);
-}
-
-// Keys and what they do, two rows of four columns above the stripe: keys in cyan, then the
-// function; each column as wide as its longest key and function in this language and keyboard,
-// the space left shared between the columns. The filter is shown in its cell, amber when on.
+// Keys and what they do, two rows of four columns above the stripe (layout.h): keys in cyan, then
+// the function. The filter is shown in its cell, amber when on.
 void Ui::keysGrid() {
-  enum { EMU, VER, BOOT, HELP, VID, OPT, WIFI, FILTER, CELLS };
-  const char * key[CELLS] = { "", "", pad ? "A" : lang == LANG_FR ? "ENTRÉE" : "ENTER", membrane && !pad ? "EDIT" : "F1",
-                              "V", pad ? "START" : "O", pad ? "MODE" : "W", "F" };
-  const char * label[CELLS] = { tr(S_H_EMULATOR), tr(S_H_VERSION), tr(S_H_BOOT), tr(S_F_HELP),
-                                tr(S_F_VIDEO), tr(S_H_OPTIONS), "WiFi", "" };
-  auto width = [&](int c) { return c == EMU || c == VER ? 14 : (int) latin1(key[c]).size() * 6; };
-  int filterChars = 0;  // as wide as the longest filter name: the grid does not move when it changes
-  for (int f = 0; f < FILTER_COUNT; ++f) filterChars = std::max(filterChars, (int) latin1(filterName(f)).size());
-  int keyW[4], cellW[4], total = 0;
-  for (int c = 0; c < 4; ++c) {
-    int top = c, bottom = c + 4;
-    keyW[c] = std::max(width(top), width(bottom));
-    int labels = std::max((int) latin1(label[top]).size(), bottom == FILTER ? filterChars : (int) latin1(label[bottom]).size());
-    cellW[c] = keyW[c] + 4 + labels * 6;
-    total += cellW[c];
-  }
-  int gap = std::max(4, (316 - total) / 3), x = 2 + std::max(0, (316 - total - 3 * gap) / 2);
+  KeysGrid g = ::keysGrid(lang, membrane, pad);
   box(0, 186, 320, 27, BLACK, BLACK, 0);
-  for (int c = 0; c < 4; ++c) {
-    for (int r = 0; r < 2; ++r) {
-      int cell = c + r * 4, y = r ? 202 : 190;
-      if (cell == EMU) { triangle(x + 3, y + 4, 0, CYAN); triangle(x + 11, y + 4, 1, CYAN); }
-      else if (cell == VER) { triangle(x + 3, y + 4, 2, CYAN); triangle(x + 11, y + 4, 3, CYAN); }
-      else text(x, y, key[cell], CYAN, true);
-      if (cell == FILTER) { filterX = x + keyW[c] + 4; filterChars_ = filterChars; }
-      else text(x + keyW[c] + 4, y, label[cell], GREY, true);
-    }
-    x += cellW[c] + gap;
+  for (int cell = 0; cell < CELLS; ++cell) {
+    int c = cell % 4, y = cell >= 4 ? 202 : 190, x = g.keyX[c];
+    if (cell == CELL_EMULATOR) { triangle(x + 3, y + 4, 0, CYAN); triangle(x + 11, y + 4, 1, CYAN); }
+    else if (cell == CELL_VERSION) { triangle(x + 3, y + 4, 2, CYAN); triangle(x + 11, y + 4, 3, CYAN); }
+    else text(x, y, g.key[cell], CYAN, true);
+    if (cell != CELL_FILTER) text(g.labelX[c], y, g.label[cell], GREY, true);
   }
+  filterX = g.labelX[3];
+  filterChars_ = g.filterChars;
   filterShown = -1;
 }
 
@@ -88,7 +55,7 @@ void Ui::filterCell() {
   if (filterShown == filter || filterX < 0) return;
   filterShown = filter;
   line(filterX, 202, filterChars_, "", GREY, true);
-  text(filterX, 202, filterName(filter), filter == FILTER_ALL ? GREY : AMBER, true);
+  text(filterX, 202, filterName(lang, filter), filter == FILTER_ALL ? GREY : AMBER, true);
 }
 
 // "Select an emulator", or the auto boot countdown in its place
@@ -98,6 +65,17 @@ void Ui::countdown(int seconds) {
   line(0, 48, 40, seconds > 0 ? format(tr(S_AUTOBOOT), seconds) : std::string(tr(S_SELECT)), seconds > 0 ? YELLOW : GREY, false);
 }
 
+// where the version shown is among them: a thin bar on the right of the version box, the part lit
+// in amber; nothing with one version or none
+void Ui::positionBar(int at, int count) {
+  const int X = 307, Y = 155, H = 27;
+  if (count < 2) { box(X, Y, 3, H, BLACK, BLACK, 0); return; }
+  int thumb = std::max(3, H / count);
+  int top = Y + (H - thumb) * at / (count - 1);
+  box(X, Y, 3, H, RGB888(85, 85, 85), RGB888(85, 85, 85), 0);
+  box(X, top, 3, thumb, AMBER, AMBER, 0);
+}
+
 // the arrows of the version box: lit (white) for a moment when the version changes
 void Ui::versionArrows(int lit) {
   RGB888 base = arrowsShown ? AMBER : BLACK;
@@ -105,12 +83,32 @@ void Ui::versionArrows(int lit) {
   triangle(14, 174, 3, lit == 3 ? WHITE : base);
 }
 
-// 12x7 keyboard: frame, three rows of keys
-void Ui::keyboardMark(int x, int y) {
-  box(x, y, 12, 7, BLACK, CYAN);
-  for (int r = 0; r < 2; ++r)
-    for (int k = 0; k < 4; ++k) box(x + 2 + k * 2 + r, y + 2 + r * 2, 1, 1, GREY, GREY, 0);
-  box(x + 3, y + 5, 6, 1, GREY, GREY, 0);  // space bar
+
+void Ui::screensaver() {
+  if (!logo.data) return;
+  fabgl::Canvas cv(&vga);
+  int w = cv.getWidth(), h = cv.getHeight();
+  cv.setBrushColor(BLACK);
+  cv.clear();
+  cv.waitCompletion(false);
+  // whole screen coordinates (image() adds the origin of the layout)
+  int x = (w - logo.w) / 2, y = (h - logo.h) / 2, dx = 1, dy = 1;
+  ps2->keyboard()->emptyVirtualKeyQueue();
+  for (;;) {
+    image(x - ox, y - oy, logo, true);
+    bool down = false;
+    auto k = ps2->keyboard()->getNextVirtualKey(&down, 40);
+    if (k != fabgl::VK_NONE && down) break;
+    // one pixel a step; the opaque image covers its old place but for the line it leaves
+    if (x + dx < 0 || x + dx + logo.w > w) dx = -dx;
+    if (y + dy < 0 || y + dy + logo.h > h) dy = -dy;
+    cv.fillRectangle(dx > 0 ? x : x + logo.w - 1, y, dx > 0 ? x : x + logo.w - 1, y + logo.h - 1);
+    cv.fillRectangle(x, dy > 0 ? y : y + logo.h - 1, x + logo.w - 1, dy > 0 ? y : y + logo.h - 1);
+    cv.waitCompletion(false);
+    x += dx;
+    y += dy;
+  }
+  ps2->keyboard()->emptyVirtualKeyQueue();  // the key up, and anything else pressed
 }
 
 void Ui::splash() {
@@ -148,17 +146,7 @@ void Ui::menu(std::vector<Emulator> const & list, std::vector<int> const & ver, 
     subtitle = -1;  // drawn below, with the countdown if there is one
     box(4, 151, 312, 34, BLACK, AMBER);
     keysGrid();
-    // the Spectrum stripe, then the foot: marks, board and version; video mode and site under them
-    for (int i = 0; i < 4; ++i) box(0, 214 + i, 320, 1, stripes[i], stripes[i], 0);
-    int x = 34;  // the marks end there, right before the board name
-    for (int p = 1; p >= 0; --p)
-      if (pads >> p & 1) { x -= 7; padMark(x, 220); x -= 3; }
-    if (keyboard) { x -= 12; keyboardMark(x, 221); }
-    text(38, 220, board.empty() ? tr(S_BOARD_SHORT_UNKNOWN) : board, WHITE, true);
-    text(38, 230, VIDEO_INFO[mode].name, GREY, true);
-    text(318 - 19 * 6, 230, "retroespmachine.com", CYAN, true);
-    std::string v = std::string("v") + esp_ota_get_app_description()->version;
-    text(318 - (int) v.size() * 6, 220, v, GREY, true);
+    foot();
     for (auto & k : cardKey) k = -1;
   }
 
@@ -194,6 +182,7 @@ void Ui::menu(std::vector<Emulator> const & list, std::vector<int> const & ver, 
   if (visible.empty()) {  // nothing of this kind for this emulator
     line(24, 155, 34, format(tr(S_NO_VERSIONS), kindName), AMBER, false);
     line(22, 171, 47, "", GREY, true);
+    positionBar(0, 0);
     countdown(seconds);
     filterCell();
     return;
@@ -201,6 +190,7 @@ void Ui::menu(std::vector<Emulator> const & list, std::vector<int> const & ver, 
   line(24, 155, 34, std::string(tr(S_VERSION)) + ": " + v.shown().substr(0, 24), WHITE, false);
   char pos[40];
   int at = std::find(visible.begin(), visible.end(), ver[sel]) - visible.begin();
+  positionBar(at, visible.size());
   if (visible.size() < e.versions.size())
     snprintf(pos, sizeof(pos), "%d/%d (%d)", at + 1, (int)visible.size(), (int)e.versions.size());
   else
@@ -416,29 +406,41 @@ bool Ui::confirmVideoMode() {
 
 
 void Ui::options(Config & c) {
-  enum { LANGUAGE, VERIFY, SYNC, LOG_FILE, PRERELEASES, AUTOBOOT, SCAN, CENTER_X, CENTER_Y, ROWS };
+  enum { LANGUAGE, VERIFY, SYNC, JOYSYNC, LOG_FILE, PRERELEASES, AUTOBOOT, SAVER, SCAN, CENTER_X, CENTER_Y, ROWS };
+  // checkboxes first, then values; each row with its text
+  static const Str LABEL[ROWS] = { S_OPT_LANGUAGE, S_OPT_VERIFY, S_OPT_SYNC, S_OPT_JOYSYNC, S_OPT_LOG, S_OPT_PRERELEASES,
+                                   S_OPT_AUTOBOOT, S_OPT_SAVER, S_OPT_SCAN, S_OPT_CENTER_X, S_OPT_CENTER_Y };
   static const int AUTOBOOT_STEPS[] = { 0, 1, 2, 3, 5, 10, 15, 30 };
-  const int STEPS = sizeof(AUTOBOOT_STEPS) / sizeof(AUTOBOOT_STEPS[0]);
+  static const int SAVER_STEPS[] = { 0, 1, 2, 5, 10, 15, 30, 60 };
   bool crt = VIDEO_SIGNAL[mode].w > 320;  // the position only moves the picture in the CRT modes
-  bool * value[ROWS] = { nullptr, &c.verify, &c.videoSync, &c.log, &c.updatePrereleases };
+  bool * value[ROWS] = { nullptr, &c.verify, &c.videoSync, &c.joystickSync, &c.log, &c.updatePrereleases };
   int sel = 0;
+  // the next step up or down; a value from loader.ini between two steps goes to one of them
+  auto step = [](int now, const int * steps, int count, int dir) {
+    int at = 0;
+    while (at < count - 1 && steps[at] < now) ++at;
+    if (steps[at] == now) at = (at + count + dir) % count;
+    else if (dir < 0) at = at > 0 ? at - 1 : 0;
+    return steps[at];
+  };
   // one row, over its own background: moving or changing a value only redraws the rows involved
   auto row = [&](int i) {
-    int y = 34 + i * 18;
+    int y = 32 + i * 16;
     bool usable = crt || (i != CENTER_X && i != CENTER_Y);
-    if (i == sel) box(12, y - 4, 296, 17, DARK, CYAN);
-    else box(12, y - 4, 296, 17, BLACK, BLACK, 0);
+    if (i == sel) box(12, y - 4, 296, 16, DARK, CYAN);
+    else box(12, y - 4, 296, 16, BLACK, BLACK, 0);
     if (i == LANGUAGE) {
-      image(24, y - 2, flags[c.lang]);  // 14 high, inside the 15 of the row
+      image(24, y - 3, flags[c.lang]);  // 14 high, inside the 14 of the row
       text(56, y + 1, tr(S_OPT_LANGUAGE), WHITE, true);
     } else if (i <= PRERELEASES) {
       checkbox(26, y, *value[i]);
-      text(44, y + 1, tr(i == PRERELEASES ? S_OPT_PRERELEASES : (Str)(S_OPT_VERIFY + i - 1)), *value[i] ? WHITE : GREY, true);
+      text(44, y + 1, tr(LABEL[i]), *value[i] ? WHITE : GREY, true);
       return;
-    } else text(26, y + 1, tr((Str)(S_OPT_AUTOBOOT + i - AUTOBOOT)), usable ? WHITE : GREY, true);
+    } else text(26, y + 1, tr(LABEL[i]), usable ? WHITE : GREY, true);
     std::string v;
     if (i == LANGUAGE) v = LANG_NAME[c.lang];
     else if (i == AUTOBOOT) v = c.autoboot ? format("%d s", c.autoboot) : tr(S_OFF);
+    else if (i == SAVER) v = c.screensaver ? format(tr(S_MINUTES), c.screensaver) : tr(S_OFF);
     else if (i == SCAN) v = format("%d s", c.scanSeconds);
     else v = format("%+d", i == CENTER_X ? c.centerX : c.centerY);
     v = "< " + v + " >";
@@ -453,7 +455,7 @@ void Ui::options(Config & c) {
       clear();
       centered(160, 10, tr(S_OPTIONS), AMBER);
       for (int i = 0; i < ROWS; ++i) row(i);
-      centered(160, 200, tr(S_OPT_HELP), GREY, true);
+      centered(160, 212, tr(S_OPT_HELP), GREY, true);
       version();
       full = false;
     }
@@ -469,14 +471,9 @@ void Ui::options(Config & c) {
     else if (sel >= VERIFY && sel <= PRERELEASES) { if (change) *value[sel] = !*value[sel]; }
     else if (!dir) continue;
     else if (sel == LANGUAGE) { c.lang = (Lang)((c.lang + LANG_COUNT + dir) % LANG_COUNT); full = true; }
-    else if (sel == AUTOBOOT) {
-      // the next step up or down; a value from loader.ini between two steps goes to one of them
-      int at = 0;
-      while (at < STEPS - 1 && AUTOBOOT_STEPS[at] < c.autoboot) ++at;
-      if (AUTOBOOT_STEPS[at] == c.autoboot) at = (at + STEPS + dir) % STEPS;
-      else if (dir < 0) at = at > 0 ? at - 1 : 0;
-      c.autoboot = AUTOBOOT_STEPS[at];
-    } else if (sel == SCAN) c.scanSeconds = std::max(2, std::min(10, c.scanSeconds + dir));
+    else if (sel == AUTOBOOT) c.autoboot = step(c.autoboot, AUTOBOOT_STEPS, 8, dir);
+    else if (sel == SAVER) c.screensaver = step(c.screensaver, SAVER_STEPS, 8, dir);
+    else if (sel == SCAN) c.scanSeconds = std::max(2, std::min(10, c.scanSeconds + dir));
     else if (crt && sel == CENTER_X) { c.centerX = std::max(-16, std::min(16, c.centerX + dir)); full = true; }
     else if (crt && sel == CENTER_Y) { c.centerY = std::max(-16, std::min(16, c.centerY + dir)); full = true; }
     if (full) continue;

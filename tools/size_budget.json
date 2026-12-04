@@ -1,0 +1,5 @@
+{
+  "_comment": "Limits checked by tools/check_sizes.py in CI. The static RAM of the network app is what HTTPS shares with the 64 colour screen: keep it low. Raise a limit only on purpose.",
+  "loader": { "bin": 420000, "dram": 34000 },
+  "network": { "bin": 1030000, "dram": 38500 }
+}

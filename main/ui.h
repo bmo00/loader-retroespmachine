@@ -13,6 +13,7 @@ public:
   void credits();  // thanks demo, until a key is pressed
   void countdown(int seconds);  // the auto boot countdown, or "Select an emulator" when 0
   void versionArrows(int lit);  // lit: 2 up, 3 down (white), -1 none
+  void positionBar(int at, int count);
   void scanScreen(int seconds);  // "can you see this?" screen of the mode search
   // asks to keep the current video mode; false on ESC or after a timeout
   bool confirmVideoMode();
@@ -22,9 +23,9 @@ public:
   void loadImages(std::vector<Emulator> const & list);
   void message(Str s);
   // start-up screen: what is ready, one row at a time (value empty: still working on it)
-  void padMark(int x, int y);
-  void keyboardMark(int x, int y);
   void splash();
+  // screen saver: the logo moving over black until a key (the key does nothing else)
+  void screensaver();
   void splashRow(int row, Str label, std::string const & value, RGB888 color = GREEN);
   // full: whole screen; otherwise only what changed (cards, version box), without clearing
   void menu(std::vector<Emulator> const & list, std::vector<int> const & ver, int sel,
@@ -41,9 +42,6 @@ public:
   Filter filter = FILTER_ALL;
   bool videoSync = true;  // checkbox of the video screen
   bool verify = true;     // show fingerprint checks
-  std::string board;  // short name of the board, empty if unknown
-  int pads = 0;       // joysticks seen (input.h): a mark after the board name
-  bool keyboard = false;  // PS/2 keyboard found (input.h): a mark before the joysticks
   std::string pinned;  // version shown whatever the filter says (default= in loader.ini)
 
 private:
@@ -56,7 +54,6 @@ private:
   bool arrowsShown = false;         // the version box has arrows (more than one version)
   void keysGrid();
   void filterCell();
-  const char * filterName(int f);
 
   Image flags[LANG_COUNT];
   std::vector<Image> art;  // one per emulator

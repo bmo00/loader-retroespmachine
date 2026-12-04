@@ -19,6 +19,8 @@
 #include "offers.h"
 #include "versions.h"
 #include "pad.h"
+#include "layout.h"
+#include "net_i18n.h"
 #include "video.h"
 #include "sha256.h"
 
@@ -708,8 +710,70 @@ static void testPads() {
   CHECK(padKey(PAD_LEFT) == PADKEY_LEFT && padKey(PAD_RIGHT) == PADKEY_RIGHT);
   CHECK(padKey(PAD_A) == PADKEY_ENTER && padKey(PAD_X) == PADKEY_ENTER);
   CHECK(padKey(PAD_B) == PADKEY_ESCAPE && padKey(PAD_C) == PADKEY_ESCAPE && padKey(PAD_Y) == PADKEY_ESCAPE);
-  CHECK(padKey(PAD_START) == PADKEY_OPTIONS && padKey(PAD_MODE) == PADKEY_WIFI && padKey(PAD_Z) == PADKEY_NONE);
+  CHECK(padKey(PAD_START) == PADKEY_OPTIONS && padKey(PAD_MODE) == PADKEY_WIFI && padKey(PAD_Z) == PADKEY_SCREENSHOT);
   CHECK(padKey(PAD_BUTTONS) == PADKEY_NONE && std::string(padButtonName(PAD_A)) == "A");
+}
+
+// Every text fits its place on the screen, in every language and with every keyboard: what was
+// checked by eye on the previews. Widths in characters of the small font (6 pixels) unless said.
+static void testTextWidths() {
+  int bad = 0;  // the texts that do not fit, all of them listed
+  auto fits = [&](const char * what, Lang l, std::string const & text, int chars) {
+    if (textChars(text) <= chars) return;
+    printf("  too long (%d > %d) %s [%s]: %s\n", textChars(text), chars, what, LANG_CODE[l], text.c_str());
+    ++bad;
+  };
+  auto fill = [](const char * format, const char * value) {
+    std::string s = format;
+    size_t at = s.find('%');
+    if (at != std::string::npos) s.replace(at, 2, value);
+    return s;
+  };
+  for (int li = 0; li < LANG_COUNT; ++li) {
+    Lang l = (Lang) li;
+    // keys grid of the menu: 316 pixels, at least 4 between columns
+    for (int k = 0; k < 4; ++k) {
+      KeysGrid g = keysGrid(l, k & 1, k & 2);
+      if (g.width + 3 * 4 > 316) { printf("  keys grid too wide (%d) [%s] keyboard %d\n", g.width, LANG_CODE[l], k); ++bad; }
+    }
+    // big font (8 pixels, 40 characters): titles and the countdown in place of the subtitle
+    for (Str s : { S_SELECT, S_OPTIONS, S_KEYS, S_VIDEO_TITLE }) fits("title", l, STRINGS[s][l], 40);
+    fits("countdown", l, fill(STRINGS[S_AUTOBOOT][l], "30"), 40);
+    // options: checkboxes from x 44 to the right of the row (308); values: text from x 26, the longest
+    // value of the row ("< ... >") right-aligned at 300, at least 4 pixels between them
+    for (Str s : { S_OPT_VERIFY, S_OPT_SYNC, S_OPT_JOYSYNC, S_OPT_LOG, S_OPT_PRERELEASES }) fits("option", l, STRINGS[s][l], 44);
+    std::string off = STRINGS[S_OFF][l];
+    struct { Str label; std::string value; } rows[] = {
+      { S_OPT_LANGUAGE, "Português" }, { S_OPT_AUTOBOOT, textChars(off) > 4 ? off : std::string("30 s") },
+      { S_OPT_SAVER, fill(STRINGS[S_MINUTES][l], "60") }, { S_OPT_SCAN, "10 s" },
+      { S_OPT_CENTER_X, "-16" }, { S_OPT_CENTER_Y, "-16" } };
+    for (auto const & r : rows) {
+      int value = textChars("< " + r.value + " >") * 6;
+      fits("option with value", l, STRINGS[r.label][l], (300 - value - 4 - 26) / 6);
+    }
+    // help (F1): from x 96; rows with a joystick button stop at its column (x 280)
+    for (int r = 0; r < 12; ++r) {
+      bool button = r == 0 || r == 1 || r == 4 || r == 9 || r == 11;
+      fits("help row", l, STRINGS[S_H_EMULATOR + r][l], button ? (280 - 96) / 6 : (318 - 96) / 6);
+    }
+    // start-up rows: label from x 40, a dot, value up to 18 characters ending at x 280 (8 pixels each)
+    for (Str s : { S_SPLASH_CARD, S_SPLASH_BOARD, S_SPLASH_VIDEO, S_SPLASH_EMULATORS, S_SPLASH_VERSIONS })
+      fits("start-up row", l, STRINGS[s][l], (240 - 8 - 16 * 8) / 8);
+    // lines of help at the bottom, small font across the screen, with every keyboard
+    for (int k = 0; k < 4; ++k) {
+      for (Str s : { S_OPT_HELP, S_VIDEO_HELP, S_VIDEO_BOOTKEYS, S_H_CLOSE }) fits("help line", l, keyNames(STRINGS[s][l], k & 1, k & 2), 53);
+      for (NStr s : { N_HELP, N_LIST_HELP, N_VERSIONS_HELP, N_INPUT_HELP }) fits("network help line", l, keyNames(NSTRINGS[s][l], k & 1, k & 2), 53);
+      fits("yes / no", l, keyNames(STRINGS[S_YES_NO][l], k & 1, k & 2), 40);
+    }
+    // steps of the search for versions (network app): title 13, state 19 characters (8 pixels)
+    fits("search step", l, NSTRINGS[N_SCAN_CLOCK][l], 13);
+    for (NStr s : { N_SCAN_WAITING, N_SCAN_CONNECTING, N_SCAN_ERROR }) fits("search state", l, NSTRINGS[s][l], 19);
+    fits("search state", l, fill(NSTRINGS[N_SCAN_RECEIVING][l], "1023 KB"), 19);
+    char found[64];
+    snprintf(found, sizeof(found), NSTRINGS[N_SCAN_FOUND][l], 99, 99);
+    fits("search state", l, found, 19);
+  }
+  CHECK(bad == 0);
 }
 
 int main() {
@@ -724,6 +788,7 @@ int main() {
   testReleases();
   testOffers();
   testPads();
+  testTextWidths();
   printf(failures ? "%d checks failed\n" : "all tests passed\n", failures);
   return failures != 0;
 }
