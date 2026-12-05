@@ -616,6 +616,8 @@ ESP-IDF 4.4.8 with Arduino-ESP32 2.0.17, FabGL, Bluepad32 4.2.0 and its BTstack 
 - `patches/btstack-*.patch` and `patches/bluepad32-*.patch`: only what pads need is built (no audio,
   mesh, console or boards of Bluepad32), small buffers reserved when Bluetooth starts, and the keys
   in the `ldrnvs` partition instead of the settings of the emulator.
+- `main/linker.lf` groups the static memory of the WiFi code, which the menu gives to the heap
+  (`main/netmem.cpp`); `tools/check_sizes.py` reports the static RAM left in the menu.
 - One binary for every board: `sdkconfig.defaults` builds it with PSRAM support (used when there is
   one, with the fix for ESP32 chips before revision 3) and with the Bluetooth controller, whose memory
   goes back to the heap where it is not started.

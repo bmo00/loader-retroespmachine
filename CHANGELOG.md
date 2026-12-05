@@ -17,6 +17,9 @@ The card stays as it is.
   the Bluetooth screen.
 - One binary for every board: without PSRAM Bluetooth is never started and its memory goes back to
   the heap; with PSRAM, big allocations (TLS, zip window, WiFi buffers) go there by themselves.
+- About 18 KB more free memory in the menu: the static memory of the WiFi code (lwIP, WiFi driver,
+  mDNS, WPA, the GitHub download buffer) goes to the heap there, since the menu never starts WiFi;
+  the screen and settings of the WiFi mode are only made when it starts.
 - A partition for the settings of the loader that live in the flash (`ldrnvs`, 48 KB taken from
   `ldrstate`): the Bluetooth pairings, apart from the settings of the emulators.
 

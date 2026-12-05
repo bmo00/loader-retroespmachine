@@ -1,0 +1,60 @@
+# The static memory (.bss) of the WiFi code (none of it is used by Bluetooth: checked with nm, the
+# Bluetooth controller, PHY and coexistence libraries reference nothing in these), each piece between symbols, so the menu, which never
+# starts WiFi (the WiFi mode is the same app after a restart), gives it to the heap (netmem.h).
+# .data stays: it holds initial values; so do objects with constructors (net_main: its screen and
+# settings), which are not zero at start-up.
+
+[sections:loader_net_bss]
+entries:
+    .bss+
+
+[sections:loader_net_common]
+entries:
+    COMMON
+
+[scheme:loader_net]
+entries:
+    loader_net_bss -> dram0_bss
+    loader_net_common -> dram0_bss
+
+[mapping:loader_net80211]
+archive: libnet80211.a
+entries:
+    * (loader_net);
+        loader_net_bss -> dram0_bss ALIGN(4) ALIGN(4, post) SURROUND(loader_net80211_bss),
+        loader_net_common -> dram0_bss ALIGN(4) ALIGN(4, post) SURROUND(loader_net80211_common)
+
+[mapping:loader_pp]
+archive: libpp.a
+entries:
+    * (loader_net);
+        loader_net_bss -> dram0_bss ALIGN(4) ALIGN(4, post) SURROUND(loader_pp_bss),
+        loader_net_common -> dram0_bss ALIGN(4) ALIGN(4, post) SURROUND(loader_pp_common)
+
+[mapping:loader_lwip]
+archive: liblwip.a
+entries:
+    * (loader_net);
+        loader_net_bss -> dram0_bss ALIGN(4) ALIGN(4, post) SURROUND(loader_lwip_bss),
+        loader_net_common -> dram0_bss ALIGN(4) ALIGN(4, post) SURROUND(loader_lwip_common)
+
+[mapping:loader_mdns]
+archive: libmdns.a
+entries:
+    * (loader_net);
+        loader_net_bss -> dram0_bss ALIGN(4) ALIGN(4, post) SURROUND(loader_mdns_bss),
+        loader_net_common -> dram0_bss ALIGN(4) ALIGN(4, post) SURROUND(loader_mdns_common)
+
+[mapping:loader_wpa]
+archive: libwpa_supplicant.a
+entries:
+    * (loader_net);
+        loader_net_bss -> dram0_bss ALIGN(4) ALIGN(4, post) SURROUND(loader_wpa_bss),
+        loader_net_common -> dram0_bss ALIGN(4) ALIGN(4, post) SURROUND(loader_wpa_common)
+
+[mapping:loader_main_net]
+archive: libmain.a
+entries:
+    github (loader_net);
+        loader_net_bss -> dram0_bss ALIGN(4) ALIGN(4, post) SURROUND(loader_github_bss),
+        loader_net_common -> dram0_bss ALIGN(4) ALIGN(4, post) SURROUND(loader_github_common)

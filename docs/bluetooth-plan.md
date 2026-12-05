@@ -153,6 +153,12 @@ From its public sources (1.4.15) and `sdkconfig.psram`:
   stock configuration (16 link keys, so its first key is at index 15, and LE entries of 60 bytes).
   Its Bluetooth menu binds pads to *Joystick 1*, *Joystick 2* and *Keyboard* by address
   (`btGP1MAC`, `btGP2MAC`, `btKbdMAC`, "%02X:..." text), which the loader fills.
+- Static RAM of the network code in the menu: its .bss (lwIP, net80211, pp, mDNS, wpa_supplicant,
+  the GitHub buffer, 17.1 KB in one block) goes to the heap at the start of the menu
+  (`main/linker.lf`, `main/netmem.cpp`), only if still all zero; nm shows that the Bluetooth
+  controller, PHY and coexistence libraries reference nothing in them. The screen and settings of
+  the WiFi mode are made when it starts. Static RAM left in the menu: 37.5 KB with Bluetooth, 30.1 KB
+  without (it was 39.4 KB before Bluetooth).
 - Next: try it on the boards (free memory in the log when a pad connects; a pad paired in the
   loader working in ESPectrum and back).
 

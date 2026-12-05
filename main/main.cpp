@@ -9,6 +9,7 @@
 //            /.loader/settings/<emulator>/...      settings saved for each firmware
 //            /.loader/cache/                      fingerprints and compatibility
 //            /.loader/update.bin                  a new version of the loader, installed at start-up
+#include "netmem.h"
 #include "bt.h"
 #include <stdio.h>
 #include <algorithm>
@@ -148,6 +149,7 @@ extern "C" void app_main() {
     networkMain();
   }
   loaderMode = 0;
+  size_t netFreed = netMemoryRelease();  // the menu: the static memory of the WiFi code to the heap
   BoardInfo board = detectBoard();  // before PS/2: it uses GPIO 26 and 27 for a moment
   inputBegin(PS2, board);  // keyboard and joysticks (ESPjoy)
   if (board.zxKeyboard || board.mcpKeyboard) zxStart(PS2.keyboard(), board.zxKeyboard ? ZX_SHIFT_REGISTER : ZX_MCP23017);  // the membrane too, into the same queue
@@ -170,6 +172,7 @@ extern "C" void app_main() {
   setCardClock(config.sdKHz);
   LOG("version %s, autoboot %d s, video %d, try %d", esp_ota_get_app_description()->version,
       config.autoboot, config.video, config.videoTry);
+  LOG("memory: %u bytes of the WiFi code given to the heap, %u free", (unsigned) netFreed, (unsigned) esp_get_free_heap_size());
   board.sdMiso = sdMisoPin();
   classifyBoard(board);
   ui.board = boardShortName(board.board) ? boardShortName(board.board) : "";

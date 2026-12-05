@@ -30,8 +30,10 @@
 #define CARD_KHZ 4000
 
 static fabgl::PS2Controller PS2;
-static NetUi ui;
-static Config config;
+// the screen and settings of the WiFi mode, made when it starts: in the menu (the same app) they take
+// no memory
+struct NetState { NetUi ui; Config config; };
+static NetState * net;
 static int keyboard = 0;
 
 static void waitKey() {
@@ -42,34 +44,34 @@ static void waitKey() {
 
 static bool save() {
   cardLock();
-  bool ok = config.save();
+  bool ok = net->config.save();
   cardUnlock();
-  if (!ok) { ui.message(N_ERR_SAVE, RED); waitKey(); }
+  if (!ok) { net->ui.message(N_ERR_SAVE, RED); waitKey(); }
   return ok;
 }
 
 static void startAccessPoint() {
-  if (config.apPassword.size() < 8 || config.apPassword.size() > 63) {
+  if (net->config.apPassword.size() < 8 || net->config.apPassword.size() > 63) {
     // no characters that look alike
     static const char ALPHABET[] = "abcdefghjkmnpqrstuvwxyz23456789";
-    config.apPassword.clear();
-    for (int i = 0; i < 10; ++i) config.apPassword += ALPHABET[esp_random() % (sizeof(ALPHABET) - 1)];
+    net->config.apPassword.clear();
+    for (int i = 0; i < 10; ++i) net->config.apPassword += ALPHABET[esp_random() % (sizeof(ALPHABET) - 1)];
     save();
   }
-  wifiAccessPoint(config.apPassword);
+  wifiAccessPoint(net->config.apPassword);
 }
 
 // network list and password; false if nothing changed
 static bool chooseNetwork() {
   for (;;) {
-    ui.message(N_SCANNING);
+    net->ui.message(N_SCANNING);
     std::vector<Network> found = wifiScan();
-    int c = ui.chooseNetwork(found, config.wifiAccessPoint ? "" : config.wifiSsid);
+    int c = net->ui.chooseNetwork(found, net->config.wifiAccessPoint ? "" : net->config.wifiSsid);
     if (webActivity().restart) return false;  // a new version of this app arrived: install it
     if (c == NetUi::CHOOSE_SCAN) continue;
     if (c < 0) return false;
     if (c == NetUi::CHOOSE_OWN) {
-      config.wifiAccessPoint = true;
+      net->config.wifiAccessPoint = true;
       save();
       startAccessPoint();
       return true;
@@ -77,20 +79,20 @@ static bool chooseNetwork() {
     std::string ssid, password;
     bool open = false;
     if (c == NetUi::CHOOSE_HIDDEN) {
-      if (!ui.input(NSTRINGS[N_NAME_PROMPT][ui.lang], ssid, 32, false, keyboard) || ssid.empty()) continue;
+      if (!net->ui.input(NSTRINGS[N_NAME_PROMPT][net->ui.lang], ssid, 32, false, keyboard) || ssid.empty()) continue;
     } else {
       ssid = found[c].ssid;
       open = found[c].open;
     }
-    if (ssid == config.wifiSsid) password = config.wifiPassword;
-    if (!open && !ui.input(format(NSTRINGS[N_PASS_PROMPT][ui.lang], ssid.c_str()), password, 63, true, keyboard))
+    if (ssid == net->config.wifiSsid) password = net->config.wifiPassword;
+    if (!open && !net->ui.input(format(NSTRINGS[N_PASS_PROMPT][net->ui.lang], ssid.c_str()), password, 63, true, keyboard))
       continue;
-    config.wifiSsid = ssid;
-    config.wifiPassword = open ? "" : password;
-    config.wifiAccessPoint = false;
-    config.keyboard = KEYBOARDS[keyboard].code;
+    net->config.wifiSsid = ssid;
+    net->config.wifiPassword = open ? "" : password;
+    net->config.wifiAccessPoint = false;
+    net->config.keyboard = KEYBOARDS[keyboard].code;
     save();
-    wifiJoin(config.wifiSsid, config.wifiPassword);
+    wifiJoin(net->config.wifiSsid, net->config.wifiPassword);
     return true;
   }
 }
@@ -100,7 +102,7 @@ static bool chooseNetwork() {
 // U key: the versions on GitHub, and getting the one chosen
 static void versionsScreen() {
   if (wifiStatus().state != WIFI_CONNECTED) {
-    ui.message(N_NO_INTERNET, AMBER);
+    net->ui.message(N_NO_INTERNET, AMBER);
     vTaskDelay(pdMS_TO_TICKS(2500));
     return;
   }
@@ -111,39 +113,39 @@ static void versionsScreen() {
       updatesScan();
       bool full = true;
       while (updatesState() == SCAN_RUNNING) {
-        ui.searching(updatesSteps(), full);
+        net->ui.searching(updatesSteps(), full);
         full = false;
         vTaskDelay(pdMS_TO_TICKS(200));
       }
-      ui.searching(updatesSteps(), full);  // how it ended, a moment
+      net->ui.searching(updatesSteps(), full);  // how it ended, a moment
       vTaskDelay(pdMS_TO_TICKS(800));
       search = false;
     }
     PS2.keyboard()->emptyVirtualKeyQueue();
-    int c = ui.chooseOffer(updatesResult(), sel);
+    int c = net->ui.chooseOffer(updatesResult(), sel);
     if (c < 0 || webActivity().restart) return;
     if (c == NetUi::CHOOSE_SCAN) { search = true; continue; }
     sel = c;
     Offer o = updatesResult().offers[c];
-    ui.message(format(NSTRINGS[N_DOWNLOADING][ui.lang], o.asset.c_str()));
+    net->ui.message(format(NSTRINGS[N_DOWNLOADING][net->ui.lang], o.asset.c_str()));
     std::string err;
     int64_t start = esp_timer_get_time() / 1000, shown = 0;
     GetResult got = updatesGet(c, [&](uint32_t done, uint32_t total) {
       int64_t now = esp_timer_get_time() / 1000;
       if (now - shown < 250 && done < total) return;  // four times a second is enough
       shown = now;
-      ui.transfer(done, total, (int)(now - start));
+      net->ui.transfer(done, total, (int)(now - start));
     }, err);
     if (got == GET_UPDATE_SAVED) backToMenu();  // the menu installs it and comes back here
     if (got == GET_FAILED) {
-      ui.message(format(NSTRINGS[N_GET_FAILED][ui.lang], (o.asset + " (" + err + ")").c_str()), RED);
+      net->ui.message(format(NSTRINGS[N_GET_FAILED][net->ui.lang], (o.asset + " (" + err + ")").c_str()), RED);
       vTaskDelay(pdMS_TO_TICKS(3000));
     }
   }
 }
 
 [[noreturn]] static void backToMenu() {
-  ui.message(N_BACK);
+  net->ui.message(N_BACK);
   LOG("WiFi mode: back to the menu");
   webStop();  // waits for a transfer in progress
   // nothing may write the log while the card is unmounted: WiFi events would, from their own task
@@ -158,13 +160,14 @@ static void versionsScreen() {
 
 void networkMain() {
   bluetoothBegin(false, false, nullptr);  // no Bluetooth in the WiFi mode: its memory back to the heap, before anything asks for some
+  net = new NetState;  // never freed: the WiFi mode ends with a restart
   BoardInfo board = detectBoard();  // before PS/2: it uses GPIO 26 and 27 for a moment
   inputBegin(PS2, board);  // keyboard and joysticks (ESPjoy)
   if (board.zxKeyboard || board.mcpKeyboard) zxStart(PS2.keyboard(), board.zxKeyboard ? ZX_SHIFT_REGISTER : ZX_MCP23017);
   if (!sdMount(CARD_KHZ)) restartToMenu();  // the loader asks for the card
-  config.load();
-  logToCard(config.log);
-  if (config.ps2Port2) inputStartPort1();  // second PS/2 port, unless ps2_port2=off
+  net->config.load();
+  logToCard(net->config.log);
+  if (net->config.ps2Port2) inputStartPort1();  // second PS/2 port, unless ps2_port2=off
   // reset reason (esp_system.h): 1 power on, 3 software, 4 panic, 5-7 watchdogs, 9 brownout
   LOG("WiFi mode %s, %u bytes free, reset reason %d", esp_ota_get_app_description()->version,
       (unsigned) esp_get_free_heap_size(), (int) esp_reset_reason());
@@ -172,32 +175,32 @@ void networkMain() {
   classifyBoard(board);
   LOG("%s", boardSummary(board).c_str());
   webSetBoard(boardName(board) ? boardName(board) : "");
-  webSetUpdateRepo(config.updateRepo);
+  webSetUpdateRepo(net->config.updateRepo);
   UpdateSettings us;
-  us.loaderRepo = config.updateRepo;
-  for (int i = 0; i < 3; ++i) us.emulatorRepo[i] = config.emulatorRepo[i];
-  us.prereleases = config.updatePrereleases;
+  us.loaderRepo = net->config.updateRepo;
+  for (int i = 0; i < 3; ++i) us.emulatorRepo[i] = net->config.emulatorRepo[i];
+  us.prereleases = net->config.updatePrereleases;
   updatesConfigure(us);
-  ui.lang = config.lang;
-  ui.membrane = board.zxKeyboard || board.mcpKeyboard;
-  ui.board = boardShortName(board.board) ? boardShortName(board.board) : "";
-  ui.keyboard = inputKeyboard();
-  ui.begin(&PS2, config.video, config.centerX, config.centerY);
-  ui.loadImages();
+  net->ui.lang = net->config.lang;
+  net->ui.membrane = board.zxKeyboard || board.mcpKeyboard;
+  net->ui.board = boardShortName(board.board) ? boardShortName(board.board) : "";
+  net->ui.keyboard = inputKeyboard();
+  net->ui.begin(&PS2, net->config.video, net->config.centerX, net->config.centerY);
+  net->ui.loadImages();
   captureLock(cardLock, cardUnlock);  // screenshots share the card with the web server
-  keyboard = keyboardFor(config.keyboard, config.lang);
+  keyboard = keyboardFor(net->config.keyboard, net->config.lang);
   PS2.keyboard()->setLayout(KEYBOARDS[keyboard].layout);
   for (auto e : EMULATOR_KEYS) removePartial(e);  // left by an interrupted transfer
   remove(LOADER_DIR "/update" UPLOAD_SUFFIX);
 
-  if (!wifiBegin(config.hostname) || !webStart(config.lang, CARD_KHZ)) {
+  if (!wifiBegin(net->config.hostname) || !webStart(net->config.lang, CARD_KHZ)) {
     LOG("WiFi mode: wifi or web server failed, %u bytes free", (unsigned) esp_get_free_heap_size());
-    ui.message(N_NO_MEMORY, RED);
+    net->ui.message(N_NO_MEMORY, RED);
     waitKey();
     backToMenu();
   }
-  if (config.wifiAccessPoint) startAccessPoint();
-  else if (!config.wifiSsid.empty()) wifiJoin(config.wifiSsid, config.wifiPassword);
+  if (net->config.wifiAccessPoint) startAccessPoint();
+  else if (!net->config.wifiSsid.empty()) wifiJoin(net->config.wifiSsid, net->config.wifiPassword);
   else chooseNetwork();
   LOG("WiFi mode ready, %u bytes free", (unsigned) esp_get_free_heap_size());
 
@@ -213,16 +216,16 @@ void networkMain() {
     if (inputPads() != pads) {
       for (int p = 0; p < 2; ++p) if ((inputPads() & ~pads) >> p & 1) LOG("joystick %d found (ESPjoy)", p + 1);
       pads = inputPads();
-      ui.pads = pads;
+      net->ui.pads = pads;
       full = true;
     }
-    if (inputKeyboard() != ui.keyboard) { ui.keyboard = inputKeyboard(); full = true; }
-    if (inputPadLast() != ui.pad) { ui.pad = inputPadLast(); full = true; }  // key names of what was used
+    if (inputKeyboard() != net->ui.keyboard) { net->ui.keyboard = inputKeyboard(); full = true; }
+    if (inputPadLast() != net->ui.pad) { net->ui.pad = inputPadLast(); full = true; }  // key names of what was used
     int64_t now = esp_timer_get_time() / 1000;
     bool changed = w.state != last.state || w.ip != last.ip || w.ssid != last.ssid || w.lost != last.lost;
     // update_check=start: one search once the network is joined
     static bool searched = false;
-    if (!searched && config.updateCheck == 2 && w.state == WIFI_CONNECTED) { searched = true; updatesScan(); }
+    if (!searched && net->config.updateCheck == 2 && w.state == WIFI_CONNECTED) { searched = true; updatesScan(); }
     ScanState vs = updatesState();
     uint32_t rserial;
     int fresh;
@@ -231,7 +234,7 @@ void networkMain() {
     static uint32_t shownVersions = ~0u;
     if (vserial != shownVersions) { shownVersions = vserial; changed = true; }
     if (full || changed || (a.serial != serial && now >= redraw)) {
-      ui.status(w, config.apPassword, config.hostname, a, full, config.updateCheck ? ui.versionsLine(vs, fresh) : "");
+      net->ui.status(w, net->config.apPassword, net->config.hostname, a, full, net->config.updateCheck ? net->ui.versionsLine(vs, fresh) : "");
       full = false;
       last = w;
       serial = a.serial;
@@ -250,7 +253,7 @@ void networkMain() {
     if (k == fabgl::VK_ESCAPE || k == fabgl::VK_F12 ||
         (ctrlAlt && (k == fabgl::VK_DELETE || k == fabgl::VK_KP_DELETE)))
       backToMenu();
-    if ((k == fabgl::VK_u || k == fabgl::VK_U) && config.updateCheck) {
+    if ((k == fabgl::VK_u || k == fabgl::VK_U) && net->config.updateCheck) {
       versionsScreen();
       full = true;
       PS2.keyboard()->emptyVirtualKeyQueue();
