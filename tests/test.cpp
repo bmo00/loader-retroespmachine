@@ -1,4 +1,5 @@
 // PC tests of the parts that do not depend on the ESP32: catalogue, loader.ini and card storage.
+#include "btshare.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -699,6 +700,57 @@ static void testOffers() {
   CHECK(o.size() == 2 && o[1].state == OFFER_ON_CARD);
 }
 
+static void testBtShare() {
+  char kind = 0;
+  int index = -1;
+  CHECK(btTagKey("42544C0F", kind, index) && kind == 'L' && index == 15);
+  CHECK(btTagKey("42544403", kind, index) && kind == 'D' && index == 3);
+  CHECK(!btTagKey("534D4952", kind, index) && !btTagKey("42544C0", kind, index) && !btTagKey("bp32", kind, index));
+  CHECK(btKeyName('L', 2) == "42544C02" && btKeyName('D', 0) == "42544400");
+  // records: seq_nr little endian, then the address (link keys) or addr_type and the address (LE)
+  auto make = [](char kind, uint32_t seq, uint8_t last) {
+    std::vector<uint8_t> d(kind == 'L' ? BT_LINK_KEY_SIZE : BT_LE_ENTRY_SIZE, 0x5A);
+    for (int b = 0; b < 4; ++b) d[b] = seq >> (8 * b);
+    int at = kind == 'L' ? 4 : 8;
+    const uint8_t a[6] = { 0x98, 0xB6, 0xE9, 0x00, 0x00, last };
+    memcpy(&d[at], a, 6);
+    BtRecord r;
+    CHECK(btRecord(kind, d.data(), d.size(), r));
+    return r;
+  };
+  BtRecord r = make('L', 0x01020304, 7);
+  CHECK(r.kind == 'L' && r.seq == 0x01020304 && r.addr[0] == 0x98 && r.addr[5] == 7 && r.data.size() == 32);
+  CHECK(make('D', 9, 3).addr[5] == 3);
+  std::vector<uint8_t> odd(100);
+  CHECK(!btRecord('D', odd.data(), odd.size(), r) && !btRecord('L', odd.data(), 31, r) && !btRecord('X', odd.data(), 32, r));
+  // the newest of each kind, one per address, numbered again
+  std::vector<BtRecord> all;
+  for (int i = 1; i <= 6; ++i) all.push_back(make('L', i * 10, i));
+  all.push_back(make('L', 5, 6));      // an older key of pad 6
+  all.push_back(make('D', 40, 9));
+  std::vector<BtRecord> kept = btKeep(all, 4);
+  CHECK(kept.size() == 5);
+  CHECK(kept[0].kind == 'L' && kept[0].addr[5] == 6 && kept[0].seq == 4 && kept[0].data[0] == 4);
+  CHECK(kept[3].addr[5] == 3 && kept[3].seq == 1);
+  CHECK(kept[4].kind == 'D' && kept[4].addr[5] == 9 && kept[4].seq == 1 && kept[4].data[0] == 1);
+  CHECK(btWithout(kept, kept[0].addr).size() == 4);
+  // MAC text as ESPectrum writes it
+  uint8_t a[6];
+  CHECK(btMacText(kept[0].addr) == "98:B6:E9:00:00:06");
+  CHECK(btMacParse("98:b6:e9:00:00:06", a) && a[0] == 0x98 && a[5] == 6);
+  CHECK(!btMacParse("", a) && !btMacParse("98:B6:E9:00:00", a) && !btMacParse("98-B6-E9-00-00-06", a));
+  // joystick slots: a pad no longer there frees its slot, free slots take the newest pads, not the keyboard
+  std::string slot[2] = { "", "98:B6:E9:00:00:03" };
+  btSlots(slot, kept, "98:B6:E9:00:00:06");
+  CHECK(slot[0] == "98:B6:E9:00:00:05" && slot[1] == "98:B6:E9:00:00:03");
+  std::string gone[2] = { "98:B6:E9:00:00:01", "garbage" };
+  btSlots(gone, kept, "");
+  CHECK(gone[0] == "98:B6:E9:00:00:06" && gone[1] == "98:B6:E9:00:00:05");
+  std::string none[2] = { "", "" };
+  btSlots(none, std::vector<BtRecord>(), "");
+  CHECK(none[0].empty() && none[1].empty());
+}
+
 static void testPads() {
   int pad;
   PadButton b;
@@ -782,6 +834,7 @@ static void testTextWidths() {
     fits("bluetooth row", l, std::string("Bluetooth ") + STRINGS[S_BT_STARTING][l], (300 - 44) / 6);
     fits("bluetooth pad", l, std::string(STRINGS[S_BT_CONNECTED][l]) + " (2)", (300 - 44) / 6 - 24 - 1);
     fits("bluetooth pad", l, STRINGS[S_BT_NOT_CONNECTED][l], (300 - 44) / 6 - 24 - 1);
+    fits("bluetooth row", l, STRINGS[S_BT_SHARE][l], (300 - 44) / 6);
     fits("bluetooth heading", l, STRINGS[S_BT_PAIRED][l], 48);
     for (Str s : { S_BT_PAIR_HINT, S_BT_NO_PSRAM, S_BT_FAILED }) fits("bluetooth state", l, STRINGS[s][l], 53);
     fits("question", l, STRINGS[S_BT_Q_FORGET][l], 33);
@@ -817,6 +870,7 @@ int main() {
   testReleases();
   testOffers();
   testPads();
+  testBtShare();
   testTextWidths();
   printf(failures ? "%d checks failed\n" : "all tests passed\n", failures);
   return failures != 0;

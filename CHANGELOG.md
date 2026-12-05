@@ -11,6 +11,10 @@ The card stays as it is.
   or off, pairs a pad (60 seconds), lists the pads paired with their state and forgets one. Paired
   pads connect by themselves; others are ignored outside the pairing. The pads are let go before an
   emulator is flashed or started. `bluetooth=` in `loader.ini`.
+- **Pairings shared with ESPectrum 1.5** (same Bluepad32 and BTstack): ESPectrum gets the pads paired
+  in the loader when it is booted, with its free joystick slots set to them, and the loader takes
+  the ones paired in ESPectrum when it comes back. `bluetooth_share=` in `loader.ini`, and a row in
+  the Bluetooth screen.
 - One binary for every board: without PSRAM Bluetooth is never started and its memory goes back to
   the heap; with PSRAM, big allocations (TLS, zip window, WiFi buffers) go there by themselves.
 - A partition for the settings of the loader that live in the flash (`ldrnvs`, 48 KB taken from

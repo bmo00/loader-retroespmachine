@@ -280,6 +280,7 @@ supports), two at a time. **B**, or the last row of the options, opens their scr
 | Row | ENTER |
 |---|---|
 | Bluetooth | on or off (`bluetooth` in `loader.ini`); the menu restarts to apply it |
+| Share the pairings with ESPectrum | on or off (`bluetooth_share`), see below |
 | Pair a new controller | for 60 seconds any pad in pairing mode is accepted and remembered |
 | each pad paired (up to 4), with *connected (1)* or *(2)*, or *not connected* | forget it (asks first): it is disconnected and its keys deleted |
 
@@ -288,6 +289,15 @@ pairing. Its buttons do what those of a DB9 joystick do: D-pad or left stick the
 lower button) and X ENTER, B (the right one) and Y ESC, START the options, SELECT the WiFi transfer, CAPTURE a
 screenshot. Before an emulator is flashed or started the pads are disconnected and the radio stops,
 so they are free for the emulator.
+
+**Shared with ESPectrum 1.5**, which uses the same Bluetooth software (Bluepad32 4.2.0, BTstack
+1.6.2): the board has one Bluetooth address, so the key of a pad serves both. When ESPectrum is
+booted it gets the pairings of the loader (a pad forgotten in the loader is forgotten there too; its
+Bluetooth keyboard is left alone) and its free *Joystick 1* and *Joystick 2* slots take those pads,
+newest first; slots of pads no longer paired are freed. When the loader starts after ESPectrum ran,
+it takes the pairings ESPectrum has then (the 4 newest pads, without the keyboard), so a pad paired
+in ESPectrum works in the menu too, listed by its address until it connects. Bluetooth itself is
+not turned on in ESPectrum: that stays its own setting.
 
 Boards without PSRAM (some ESPectrum boards) run the same binary: Bluetooth is never started there
 and its memory is given back, and the screen says so. Should a start with Bluetooth end in a crash,
@@ -508,6 +518,7 @@ every option.
 | `joystick_sync` | 1 turns the joystick adapter on in ESPectrum when the loader found one | 1 |
 | `screensaver` | minutes without a key before the screen saver, 0 never | 5 |
 | `bluetooth` | 1 starts Bluetooth for pads in the menu, on boards with PSRAM | 1 |
+| `bluetooth_share` | 1 shares the Bluetooth pairings with ESPectrum 1.5 | 1 |
 | `ps2_port2` | `auto` listens on the second PS/2 port where it is free, `off` leaves it alone | `auto` |
 | `center_x`, `center_y` | position of the menu in the CRT modes, -16 to 16 | 0 |
 | `language` | `en`, `es`, `pt`, `it`, `fr` | `en` |
@@ -650,9 +661,9 @@ ESP-IDF 4.4.8 with Arduino-ESP32 2.0.17, FabGL, Bluepad32 4.2.0 and its BTstack 
   next time it is booted.
 - WiFi transfer uses 2.4 GHz networks (the ESP32 has no 5 GHz radio).
 - ESPectrum 1.0 and earlier cannot run with this partition layout.
-- Bluetooth pads need a board with PSRAM and only work in the menu, not in the WiFi mode. A pad
-  paired with the loader is not paired with the emulators: ESPectrum 1.5 keeps its own pairings, and
-  a pad that remembers one key for the board may have to be paired again when changing between them.
+- Bluetooth pads need a board with PSRAM and only work in the menu, not in the WiFi mode. The loader
+  keeps 4 pads: when it takes the pairings of ESPectrum, older ones beyond 4 are left out (and so
+  forgotten by ESPectrum at its next boot). Other emulators get no pairings.
 - The second PS/2 port (GPIO 26/27) is only used on boards where those pins are free: not on ESPectrum
   (membrane) or ESPectrum+ (MCP23017), where keyboard or ESPjoy go on the first port.
 

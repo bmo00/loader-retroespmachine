@@ -148,9 +148,13 @@ From its public sources (1.4.15) and `sdkconfig.psram`:
   (39.4 before: 10.2 KB belong to the controller libraries and are released where Bluetooth is not
   started; BTstack and Bluepad32 keep 5.4 KB, their big buffers being reserved when they start, in
   PSRAM).
-- Next: try it on the boards (free memory in the log when a pad connects); then phase 6, the
-  pairings shared with ESPectrum 1.5, without which a pad that keeps one key per host has to be
-  paired again when changing between the loader and ESPectrum.
+- Phase 6 written (`main/btshare.cpp`, tested on the PC with records shaped as in the sample of
+  `out/nvs`): ESPectrum 1.5.rc6 has Bluepad32 4.2.0 and BTstack 1.6.2, the same as here, with the
+  stock configuration (16 link keys, so its first key is at index 15, and LE entries of 60 bytes).
+  Its Bluetooth menu binds pads to *Joystick 1*, *Joystick 2* and *Keyboard* by address
+  (`btGP1MAC`, `btGP2MAC`, `btKbdMAC`, "%02X:..." text), which the loader fills.
+- Next: try it on the boards (free memory in the log when a pad connects; a pad paired in the
+  loader working in ESPectrum and back).
 
 ## Phases
 

@@ -21,7 +21,7 @@ enum Str {
   S_F_VIDEO, S_F_HELP, S_F_FILTER, S_OPT_JOYSYNC, S_OPT_SAVER, S_MINUTES,
   S_SPLASH_TITLE, S_SPLASH_CARD, S_SPLASH_BOARD, S_SPLASH_VIDEO, S_SPLASH_EMULATORS, S_SPLASH_VERSIONS,
   S_BT_PAIR, S_BT_PAIR_HINT, S_BT_PAIRED, S_BT_NONE, S_BT_CONNECTED, S_BT_NOT_CONNECTED, S_BT_Q_FORGET, S_BT_NO_PSRAM,
-  S_BT_FAILED, S_BT_STARTING, S_BT_HELP, S_BT_HELP_FORGET, S_COUNT
+  S_BT_FAILED, S_BT_STARTING, S_BT_HELP, S_BT_HELP_FORGET, S_BT_SHARE, S_COUNT
 };
 
 static const char * const STRINGS[S_COUNT][LANG_COUNT] = {
@@ -146,4 +146,5 @@ static const char * const STRINGS[S_COUNT][LANG_COUNT] = {
   { "starting", "iniciando", "a iniciar", "avvio", "démarrage" },
   { "ENTER: choose     ESC: back", "ENTER: elegir     ESC: volver", "ENTER: escolher     ESC: voltar", "ENTER: scegli     ESC: indietro", "ENTRÉE : choisir     ESC : retour" },
   { "ENTER: forget     ESC: back", "ENTER: olvidar     ESC: volver", "ENTER: esquecer     ESC: voltar", "ENTER: dimentica     ESC: indietro", "ENTRÉE : oublier     ESC : retour" },
+  { "Share the pairings with ESPectrum", "Compartir emparejamientos con ESPectrum", "Partilhar emparelhamentos com o ESPectrum", "Condividi le associazioni con ESPectrum", "Partager les associations avec ESPectrum" },
 };

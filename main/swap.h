@@ -45,4 +45,7 @@ Failure updateLoader(SwapUi & ui);
 // videoMode: loader mode to set in the emulator settings, -1 to leave them alone.
 // videoMode >= 0: set in the emulator (video_sync); joystick: turn on the joystick adapter in
 // ESPectrum if one was found (joystick_sync)
-Failure launch(Version const & version, SwapUi & ui, int videoMode, bool joystick);
+// joystick: joystick_sync; bluetooth: the pairings to ESPectrum (bluetooth_share)
+Failure launch(Version const & version, SwapUi & ui, int videoMode, bool joystick, bool bluetooth);
+// namespace of the settings of an ESPectrum version now in the flash; null for other emulators
+const char * espectrumSpace(std::string const & id);

@@ -271,7 +271,7 @@ extern "C" void app_main() {
 
   // Bluetooth pads, or their memory back to the heap; after the update above, which writes the
   // flash and restarts
-  bluetoothBegin(config.bluetooth, board.psramKB > 0);
+  bluetoothBegin(config.bluetooth, board.psramKB > 0, config.bluetoothShare ? espectrumSpace(loaded) : nullptr);
 
   if (trying) {
     ui.menu(list, ver, sel, loaded, 0);
@@ -453,7 +453,8 @@ extern "C" void app_main() {
       // the pads are let go and the radio stops: the flash is written with nothing else running
       bool radio = bluetoothStop();
       if (radio) LOG("Bluetooth stopped");
-      ui.error(launch(list[sel].versions[ver[sel]], ui, config.videoSync ? config.video : -1, config.joystickSync));  // only returns on failure
+      ui.error(launch(list[sel].versions[ver[sel]], ui, config.videoSync ? config.video : -1, config.joystickSync,
+                      config.bluetoothShare && radio));  // only returns on failure
       // Bluetooth only comes back with a restart: after a key, or by itself (the pad cannot press one now)
       int64_t until = radio ? nowMs() + 20000 : 0;
       do { k = PS2.keyboard()->getNextVirtualKey(&down, radio ? 500 : -1); } while (!(down && k != fabgl::VK_NONE) && (!radio || nowMs() < until));

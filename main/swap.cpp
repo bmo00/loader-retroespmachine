@@ -1,3 +1,4 @@
+#include "bt.h"
 #include "swap.h"
 #include <new>
 #include <memory>
@@ -436,7 +437,17 @@ Failure resetSettings(Version const & version) {
   return NO_FAILURE;
 }
 
-Failure launch(Version const & version, SwapUi & ui, int videoMode, bool joystick) {
+const char * espectrumSpace(std::string const & id) {
+  return emulatorKey(id) == "espectrum" ? videoSpace("espectrum", versionOfId(id)) : nullptr;
+}
+
+static void syncBluetooth(Version const & version) {
+  if (emulatorKey(version.id) != "espectrum") return;
+  const char * space = videoSpace("espectrum", version.shown());
+  if (space) bluetoothShareToEspectrum(space);
+}
+
+Failure launch(Version const & version, SwapUi & ui, int videoMode, bool joystick, bool bluetooth) {
   std::string const & name = version.id;
   int64_t started = nowMs();
   LOG("boot %s", name.c_str());
@@ -455,6 +466,7 @@ Failure launch(Version const & version, SwapUi & ui, int videoMode, bool joystic
     ui.step(S_STARTING, shortName(name));  // already in the emulator slot
     if (videoMode >= 0 && !syncVideo(version, videoMode)) ui.notice(S_VIDEO_SYNC_FAIL);
     if (joystick) syncJoystick(version);
+    if (bluetooth) syncBluetooth(version);
     startFirmware();
   }
   // if saving fails nothing else is touched
@@ -535,6 +547,7 @@ Failure launch(Version const & version, SwapUi & ui, int videoMode, bool joystic
   if (failed(f)) return f;
   if (videoMode >= 0 && !syncVideo(version, videoMode)) ui.notice(S_VIDEO_SYNC_FAIL);
   if (joystick) syncJoystick(version);
+  if (bluetooth) syncBluetooth(version);
   e = esp_partition_get_sha256(slot0(), n.sha);
   if (e != ESP_OK) return fail(S_ERR_VERIFY, e);
   n.phase = READY;

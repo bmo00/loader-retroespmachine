@@ -32,6 +32,8 @@ static const char * const TEMPLATE =
   "screensaver=5\n"
   "; Bluetooth pads in the menu, on boards with PSRAM: 1 or 0\n"
   "bluetooth=1\n"
+  "; 1 shares the Bluetooth pairings with ESPectrum 1.5\n"
+  "bluetooth_share=1\n"
   "; second PS/2 port (GPIO 26/27, joystick adapter or keyboard): auto or off\n"
   "ps2_port2=auto\n"
   "; 1 checks the firmware fingerprints (SHA-256)\n"
@@ -155,6 +157,8 @@ void Config::load() {
         joystickSync = atoi(value.c_str()) != 0;
       } else if (key == "bluetooth") {
         bluetooth = atoi(value.c_str()) != 0;
+      } else if (key == "bluetooth_share") {
+        bluetoothShare = atoi(value.c_str()) != 0;
       } else if (key == "screensaver") {
         screensaver = std::max(0, std::min(60, atoi(value.c_str())));
       } else if (key == "ps2_port2") {
@@ -214,11 +218,11 @@ void Config::load() {
 }
 
 bool Config::save() const {
-  const int KEYS = 20;
+  const int KEYS = 21;
   const char * keys[KEYS] = { "autoboot", "video", "video_try", "language", "log", "filter", "video_sync", "verify",
                               "wifi_ssid", "wifi_password", "wifi_mode", "ap_password", "keyboard",
                               "scan_seconds", "center_x", "center_y", "update_channel", "joystick_sync", "screensaver",
-                              "bluetooth" };
+                              "bluetooth", "bluetooth_share" };
   char number[12], scan[12], cx[12], cy[12], saver[12];
   snprintf(saver, sizeof(saver), "%d", screensaver);
   snprintf(number, sizeof(number), "%d", autoboot);
@@ -231,7 +235,7 @@ bool Config::save() const {
                                 wifiSsid.c_str(), wifiPassword.c_str(), wifiAccessPoint ? "ap" : "station",
                                 apPassword.c_str(), keyboard.c_str(), scan, cx, cy,
                                 updatePrereleases ? "prerelease" : "stable", joystickSync ? "1" : "0", saver,
-                                bluetooth ? "1" : "0" };
+                                bluetooth ? "1" : "0", bluetoothShare ? "1" : "0" };
   bool done[KEYS] = {};
 
   std::string text = readAll(INI), out, key, value;

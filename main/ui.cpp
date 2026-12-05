@@ -490,11 +490,11 @@ void Ui::options(Config & c) {
 }
 
 void Ui::bluetooth(Config & c) {
-  enum { ENABLE, PAIR, FIRST_PAD };
+  enum { ENABLE, SHARE, PAIR, FIRST_PAD };
   BtPad list[BT_PADS_MAX];
   int count = 0, sel = 0, revision = -1, left = -1;
   BtStatus status = bluetoothStatus();
-  auto rowY = [](int i) { return i < FIRST_PAD ? 34 + i * 16 : 96 + (i - FIRST_PAD) * 16; };
+  auto rowY = [](int i) { return i < FIRST_PAD ? 34 + i * 16 : 112 + (i - FIRST_PAD) * 16; };
   auto row = [&](int i) {
     int y = rowY(i);
     if (i == sel) box(12, y - 4, 296, 16, DARK, CYAN);
@@ -504,6 +504,10 @@ void Ui::bluetooth(Config & c) {
       checkbox(26, y, usable && c.bluetooth);
       text(44, y + 1, "Bluetooth", usable && c.bluetooth ? WHITE : GREY, true);
       if (status == BT_STARTING) text(300 - textChars(tr(S_BT_STARTING)) * 6, y + 1, tr(S_BT_STARTING), AMBER, true);
+    } else if (i == SHARE) {
+      bool usable = status != BT_NO_PSRAM && c.bluetooth;
+      checkbox(26, y, usable && c.bluetoothShare);
+      text(44, y + 1, tr(S_BT_SHARE), usable && c.bluetoothShare ? WHITE : GREY, true);
     } else if (i == PAIR) {
       text(44, y + 1, tr(S_BT_PAIR), status == BT_ON ? WHITE : GREY, true);
       if (left > 0) { std::string t = format("%d s", left); text(300 - (int) t.size() * 6, y + 1, t, AMBER, true); }
@@ -518,17 +522,17 @@ void Ui::bluetooth(Config & c) {
   };
   // what is going on, and the keys of the row
   auto foot = [&]() {
-    box(0, 166, 320, 14, BLACK, BLACK, 0);
-    if (status == BT_NO_PSRAM) centered(160, 168, tr(S_BT_NO_PSRAM), AMBER, true);
-    else if (status == BT_FAILED) centered(160, 168, tr(S_BT_FAILED), RED, true);
-    else if (left > 0) centered(160, 168, tr(S_BT_PAIR_HINT), AMBER, true);
+    box(0, 188, 320, 14, BLACK, BLACK, 0);
+    if (status == BT_NO_PSRAM) centered(160, 190, tr(S_BT_NO_PSRAM), AMBER, true);
+    else if (status == BT_FAILED) centered(160, 190, tr(S_BT_FAILED), RED, true);
+    else if (left > 0) centered(160, 190, tr(S_BT_PAIR_HINT), AMBER, true);
     box(0, 210, 320, 12, BLACK, BLACK, 0);
     centered(160, 212, tr(sel >= FIRST_PAD ? S_BT_HELP_FORGET : S_BT_HELP), GREY, true);
   };
   auto draw = [&]() {
     clear();
     centered(160, 10, tr(S_H_BLUETOOTH), AMBER);
-    text(26, 76, tr(S_BT_PAIRED), CYAN, true);
+    text(26, 92, tr(S_BT_PAIRED), CYAN, true);
     if (!count) text(44, rowY(FIRST_PAD) + 1, tr(S_BT_NONE), GREY, true);
     for (int i = 0; i < FIRST_PAD + count; ++i) row(i);
     foot();
@@ -564,6 +568,10 @@ void Ui::bluetooth(Config & c) {
         c.save();
         step(S_WAIT);
         restartToMenu();
+      } else if (sel == SHARE && status != BT_NO_PSRAM && c.bluetooth) {
+        c.bluetoothShare = !c.bluetoothShare;
+        c.save();
+        row(SHARE);
       } else if (sel == PAIR && status == BT_ON) bluetoothPair(left <= 0);
       else if (sel >= FIRST_PAD) {
         bool yes = confirm(S_BT_Q_FORGET);

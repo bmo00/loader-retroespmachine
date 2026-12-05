@@ -157,7 +157,7 @@ static void versionsScreen() {
 }
 
 void networkMain() {
-  bluetoothBegin(false, false);  // no Bluetooth in the WiFi mode: its memory back to the heap, before anything asks for some
+  bluetoothBegin(false, false, nullptr);  // no Bluetooth in the WiFi mode: its memory back to the heap, before anything asks for some
   BoardInfo board = detectBoard();  // before PS/2: it uses GPIO 26 and 27 for a moment
   inputBegin(PS2, board);  // keyboard and joysticks (ESPjoy)
   if (board.zxKeyboard || board.mcpKeyboard) zxStart(PS2.keyboard(), board.zxKeyboard ? ZX_SHIFT_REGISTER : ZX_MCP23017);

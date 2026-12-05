@@ -88,6 +88,13 @@ joystick_sync=1
 ; Default: 1
 bluetooth=1
 
+; Share the Bluetooth pairings with ESPectrum 1.5: it gets the pads paired here (and its free
+; joystick slots take them) when it is booted, and the loader takes the ones paired in ESPectrum
+; when it comes back. Also in the Bluetooth screen.
+;   0 = each one keeps its own, 1 = shared
+; Default: 1
+bluetooth_share=1
+
 ; Minutes without a key in the menu before the screen saver (the logo moving over a black
 ; screen; any key brings the menu back). Also in the O screen.
 ;   0 = never, 1..60

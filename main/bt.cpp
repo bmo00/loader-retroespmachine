@@ -1,5 +1,9 @@
 #include "bt.h"
 #include "pad.h"
+#include "btshare.h"
+#include "logger.h"
+#include <vector>
+#include <string>
 #include <atomic>
 #include <string.h>
 #include <stdio.h>
@@ -76,6 +80,177 @@ static void save() {
   nvs_close(h);
 }
 
+// --- pairings shared with ESPectrum (btshare.h); Bluetooth is not running while these run
+
+#define BTSTACK_NAMESPACE "BTstack"
+#define SHARED_KEY "btshared"  // in BT_NAMESPACE: ESPectrum got the pairings at its last boot
+static const char * const SM_KEYS[2] = { "534D4952", "534D4552" };  // SMIR, SMER
+
+struct Side {
+  std::vector<BtRecord> records;
+  uint8_t sm[2][BT_SM_KEY_SIZE];
+  bool hasSm[2] = { false, false };
+};
+
+static void readSide(const char * part, Side & side) {
+  std::vector<std::string> keys;
+  for (nvs_iterator_t it = nvs_entry_find(part, BTSTACK_NAMESPACE, NVS_TYPE_BLOB); it; it = nvs_entry_next(it)) {
+    nvs_entry_info_t info;
+    nvs_entry_info(it, &info);
+    keys.push_back(info.key);
+  }
+  nvs_handle_t h;
+  if (keys.empty() || nvs_open_from_partition(part, BTSTACK_NAMESPACE, NVS_READONLY, &h) != ESP_OK) return;
+  uint8_t buf[BT_LE_ENTRY_SIZE > BT_LINK_KEY_SIZE ? BT_LE_ENTRY_SIZE : BT_LINK_KEY_SIZE];
+  for (auto const & key : keys) {
+    size_t size = 0;
+    if (nvs_get_blob(h, key.c_str(), nullptr, &size) != ESP_OK || size > sizeof(buf)) continue;
+    if (nvs_get_blob(h, key.c_str(), buf, &size) != ESP_OK) continue;
+    char kind;
+    int index;
+    BtRecord r;
+    for (int k = 0; k < 2; ++k)
+      if (key == SM_KEYS[k] && size == BT_SM_KEY_SIZE) { memcpy(side.sm[k], buf, size); side.hasSm[k] = true; }
+    if (btTagKey(key.c_str(), kind, index) && btRecord(kind, buf, size, r)) side.records.push_back(r);
+  }
+  nvs_close(h);
+}
+
+// the records of one side become these, except those of the address keep (ESPectrum's keyboard)
+static bool writeSide(const char * part, Side const & side, const uint8_t * keep) {
+  std::vector<std::string> keys;
+  for (nvs_iterator_t it = nvs_entry_find(part, BTSTACK_NAMESPACE, NVS_TYPE_BLOB); it; it = nvs_entry_next(it)) {
+    nvs_entry_info_t info;
+    nvs_entry_info(it, &info);
+    keys.push_back(info.key);
+  }
+  nvs_handle_t h;
+  if (nvs_open_from_partition(part, BTSTACK_NAMESPACE, NVS_READWRITE, &h) != ESP_OK) return false;
+  bool used[2][256] = {};
+  esp_err_t e = ESP_OK;
+  for (auto const & key : keys) {
+    char kind;
+    int index;
+    if (!btTagKey(key.c_str(), kind, index)) continue;
+    if (keep) {
+      uint8_t buf[BT_LE_ENTRY_SIZE];
+      size_t size = sizeof(buf);
+      BtRecord r;
+      if (nvs_get_blob(h, key.c_str(), buf, &size) == ESP_OK && btRecord(kind, buf, size, r) && !memcmp(r.addr, keep, 6)) {
+        used[kind == 'D'][index] = true;
+        continue;
+      }
+    }
+    nvs_erase_key(h, key.c_str());
+  }
+  for (auto const & r : side.records) {
+    int index = 0;
+    while (used[r.kind == 'D'][index]) ++index;
+    used[r.kind == 'D'][index] = true;
+    if (e == ESP_OK) e = nvs_set_blob(h, btKeyName(r.kind, index).c_str(), r.data.data(), r.data.size());
+  }
+  for (int k = 0; k < 2; ++k)
+    if (side.hasSm[k] && e == ESP_OK) e = nvs_set_blob(h, SM_KEYS[k], side.sm[k], BT_SM_KEY_SIZE);
+  if (e == ESP_OK) e = nvs_commit(h);
+  nvs_close(h);
+  if (e != ESP_OK) LOG("Bluetooth pairings: writing %s failed (0x%x)", part, (unsigned) e);
+  return e == ESP_OK;
+}
+
+static std::string readText(nvs_handle_t h, const char * key) {
+  char t[32] = "";
+  size_t size = sizeof(t);
+  if (nvs_get_str(h, key, t, &size) != ESP_OK) return "";
+  return t;
+}
+
+static void setShared(bool on) {
+  nvs_handle_t h;
+  if (nvs_open_from_partition(BT_PARTITION, BT_NAMESPACE, NVS_READWRITE, &h) != ESP_OK) return;
+  if ((on ? nvs_set_u8(h, SHARED_KEY, 1) : nvs_erase_key(h, SHARED_KEY)) == ESP_OK) nvs_commit(h);
+  nvs_close(h);
+}
+
+static bool shared() {
+  nvs_handle_t h;
+  uint8_t v = 0;
+  if (nvs_open_from_partition(BT_PARTITION, BT_NAMESPACE, NVS_READONLY, &h) != ESP_OK) return false;
+  nvs_get_u8(h, SHARED_KEY, &v);
+  nvs_close(h);
+  return v != 0;
+}
+
+// the keyboard ESPectrum keeps for itself
+static bool espectrumKeyboard(const char * space, uint8_t addr[6], std::string * text = nullptr) {
+  nvs_handle_t h;
+  if (nvs_open_from_partition("nvs", space, NVS_READONLY, &h) != ESP_OK) return false;
+  std::string t = readText(h, "btKbdMAC");
+  nvs_close(h);
+  if (text) *text = t;
+  return btMacParse(t, addr);
+}
+
+void bluetoothShareToEspectrum(const char * space) {
+  if (nvs_flash_init_partition(BT_PARTITION) != ESP_OK || nvs_flash_init_partition("nvs") != ESP_OK) return;
+  Side loader;
+  readSide(BT_PARTITION, loader);
+  uint8_t kbd[6];
+  std::string kbdText;
+  bool hasKbd = espectrumKeyboard(space, kbd, &kbdText);
+  Side out = loader, esp;
+  if (hasKbd) out.records = btWithout(out.records, kbd);
+  // the identity keys for BLE (SMIR, SMER): those of ESPectrum win, the loader takes them when it
+  // comes back; its own only go where ESPectrum has none
+  readSide("nvs", esp);
+  for (int k = 0; k < 2; ++k) out.hasSm[k] = loader.hasSm[k] && !esp.hasSm[k];
+  if (writeSide("nvs", out, hasKbd ? kbd : nullptr)) {
+    // its joystick slots take the pads paired here
+    nvs_handle_t h;
+    if (nvs_open_from_partition("nvs", space, NVS_READWRITE, &h) == ESP_OK) {
+      std::string slot[2] = { readText(h, "btGP1MAC"), readText(h, "btGP2MAC") }, was[2] = { slot[0], slot[1] };
+      btSlots(slot, out.records, kbdText);
+      static const char * const KEY[2] = { "btGP1MAC", "btGP2MAC" };
+      bool changed = false;
+      for (int s = 0; s < 2; ++s)
+        if (slot[s] != was[s] && nvs_set_str(h, KEY[s], slot[s].c_str()) == ESP_OK) changed = true;
+      if (changed) nvs_commit(h);
+      nvs_close(h);
+      LOG("Bluetooth pairings to ESPectrum: %d records, joystick slots %s%s%s", (int) out.records.size(),
+          slot[0].empty() ? "-" : "1", slot[1].empty() ? " -" : " 2", changed ? " (changed)" : "");
+    }
+    setShared(true);
+  }
+  nvs_flash_deinit_partition("nvs");
+}
+
+static void shareFromEspectrum(const char * space) {
+  if (nvs_flash_init_partition("nvs") != ESP_OK) return;
+  Side esp;
+  readSide("nvs", esp);
+  uint8_t kbd[6];
+  if (espectrumKeyboard(space, kbd)) esp.records = btWithout(esp.records, kbd);
+  nvs_flash_deinit_partition("nvs");
+  esp.records = btKeep(esp.records, BT_ROOM);
+  if (!writeSide(BT_PARTITION, esp, nullptr)) return;
+  // the list of pads follows: names kept, a new pad named by its address until it connects here
+  Saved now[BT_PADS_MAX];
+  int n = 0;
+  for (auto const & r : esp.records) {
+    bool listed = false;
+    for (int j = 0; j < n; ++j) if (!memcmp(now[j].addr, r.addr, 6)) listed = true;
+    if (listed || n == BT_PADS_MAX) continue;
+    memcpy(now[n].addr, r.addr, 6);
+    int old = find(r.addr);
+    snprintf(now[n].name, sizeof(now[n].name), "%s", old >= 0 ? known[old].name : btMacText(r.addr).c_str());
+    ++n;
+  }
+  memcpy(known, now, sizeof(now));
+  knownCount = n;
+  save();
+  setShared(false);
+  LOG("Bluetooth pairings from ESPectrum: %d records, %d pads", (int) esp.records.size(), n);
+}
+
 // --- in the task of BTstack
 
 static void dropKeys(bd_addr_t addr) {
@@ -145,7 +320,16 @@ static uni_error_t onReady(uni_hid_device_t * d) {
       pairUntil = 0;
     }
   }
-  if (i >= 0) seatOf[i] = seat;
+  if (i >= 0) {
+    seatOf[i] = seat;
+    // a pad that came from ESPectrum is listed by its address until its name is known
+    uint8_t a[6];
+    if (btMacParse(known[i].name, a) && uni_hid_device_has_name(d)) {
+      strncpy(known[i].name, d->name, BT_NAME_CHARS);
+      known[i].name[BT_NAME_CHARS] = 0;
+      save();
+    }
+  }
   xSemaphoreGive(lock);
   if (evict) dropKeys(evicted);
   if (i < 0) return UNI_ERROR_IGNORE_DEVICE;  // not paired here and not pairing: Bluepad32 disconnects it
@@ -211,7 +395,7 @@ static void task(void *) {
 
 // --- from the menu
 
-void bluetoothBegin(bool wanted, bool psram) {
+void bluetoothBegin(bool wanted, bool psram, const char * espectrum) {
   lock = xSemaphoreCreateMutex();
   for (int & s : seatOf) s = -1;
   esp_reset_reason_t reason = esp_reset_reason();
@@ -222,7 +406,10 @@ void bluetoothBegin(bool wanted, bool psram) {
   else if (!wanted) status = BT_OFF;
   else if (crashed) status = BT_FAILED;
   else status = BT_STARTING;
-  if (psram && wanted) load();  // the list for the screen, also after a crash
+  if (psram && wanted) {
+    load();  // the list for the screen, also after a crash
+    if (espectrum && shared()) shareFromEspectrum(espectrum);  // ESPectrum ran since it got them
+  }
   if (status != BT_STARTING) {
     // the 56 KB kept for the controller and the static memory of its libraries, back to the heap
     esp_bt_mem_release(ESP_BT_MODE_BTDM);

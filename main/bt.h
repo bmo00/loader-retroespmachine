@@ -24,8 +24,13 @@ struct BtPad {
 };
 
 // once, at start-up. wanted: bluetooth=on and this is the menu. Without PSRAM, or when not wanted,
-// the memory kept for Bluetooth is given back for good (until the next restart).
-void bluetoothBegin(bool wanted, bool psram);
+// the memory kept for Bluetooth is given back for good (until the next restart). espectrum: the
+// namespace of the ESPectrum in the flash when the pairings are shared with it (btshare.h), or
+// null: if it ran since it got them, the pairings it has now become those of the loader.
+void bluetoothBegin(bool wanted, bool psram, const char * espectrum);
+// before booting ESPectrum (Bluetooth stopped): it gets the pairings of the loader and its free
+// joystick slots take those pads (space: its namespace in the partition nvs)
+void bluetoothShareToEspectrum(const char * space);
 BtStatus bluetoothStatus();
 // the pads paired, connected or not; returns how many
 int bluetoothPads(BtPad out[BT_PADS_MAX]);
