@@ -6,6 +6,8 @@ const path = require('path');
 const { chromium } = require('playwright');
 const ROOT = path.join(__dirname, '..');
 const read = p => fs.readFileSync(path.join(ROOT, p));
+// the version the screens show: version.txt, or PREVIEW_VERSION (README screenshots of a release)
+const VERSION = process.env.PREVIEW_VERSION || read('version.txt').toString().trim();
 
 const LANGS = ['en', 'es', 'pt', 'it', 'fr'];
 const i18n = read('main/i18n.h').toString();
@@ -104,7 +106,7 @@ function icon(s, x, y, mark, c) {
   else for (let i = 0; i < 3; i++) s.fill(x + i * 3, y + 6, 1, 1, c);
 }
 
-function menu(s, { sel, ver, loaded, countdown, video = 'VGA 400x300 60Hz', board = 'TTGO VGA32', check, keyboard = false, pads = 0, keys = 'kbd', filter }) {
+function menu(s, { sel, ver, loaded, countdown, video = 'VGA 400x300 60Hz', board = 'TTGO VGA32', check, keyboard = false, pads = 0, keys = 'kbd', filter, bt = 0, btConnected = 0 }) {
   [RED, YELLOW, GREEN, CYAN].forEach((c, i) => s.fill(0, i * 2, 320, 2, c));
   const logo = img('logo');
   s.image(Math.floor((320 - logo.w) / 2), 14, logo);
@@ -138,7 +140,7 @@ function menu(s, { sel, ver, loaded, countdown, video = 'VGA 400x300 60Hz', boar
     if (mark) icon(s, x + 2, 172, mark, c); else s.text(x, 171, t, c, true);
     x += t.length * 6;
   });
-  footer(s, { layout: 'A', keys, board, video, keyboard, pads, filter, countdown });
+  footer(s, { layout: 'A', keys, board, video, keyboard, pads, bt, btConnected, filter, countdown });
 }
 const panel = s => s.box(20, 70, 280, 110, BLACK, CYAN, 2);
 function ask(s, from) {
@@ -183,7 +185,7 @@ function scan(s) {
 }
 
 const versionLabel = s => {
-  const v = 'v' + read('version.txt').toString().trim();
+  const v = 'v' + VERSION;
   s.text(318 - v.length * 6, 229, v, GREY, true);
 };
 const checkbox = (s, x, y, on) => { s.box(x, y, 10, 10, BLACK, WHITE); if (on) s.fill(x + 2, y + 2, 6, 6, GREEN); };
@@ -321,7 +323,7 @@ function foot(s, { board = 'TTGO VGA32', video = 'VGA 400x300 60Hz', keyboard = 
   }
   s.text(38, 220, board, WHITE, true);
   s.text(38, 230, video, GREY, true);
-  const version = 'v' + read('version.txt').toString().trim();
+  const version = 'v' + VERSION;
   const vx = 318 - version.length * 6;
   s.text(vx, 220, version, GREY, true);
   if (bt) {
@@ -411,7 +413,7 @@ function step(s, title, detail, percent) {
 // Proposal for the foot of the menu: keys and functions in a grid above a Spectrum stripe, then the
 // foot (marks of keyboard and joysticks, board, site, version; video mode and filter under them).
 // layout 'A': keys in cyan; 'B': keys drawn as key caps. keys: 'kbd', 'zx' (membrane) or 'pad'.
-function footer(s, { layout, keys, board, video, keyboard = false, pads = 0, filter, countdown }) {
+function footer(s, { layout, keys, board, video, keyboard = false, pads = 0, bt = 0, btConnected = 0, filter, countdown }) {
   s.fill(0, 186, 320, 54, BLACK);
   if (countdown) {  // the auto boot countdown takes the place of "Select an emulator"
     s.fill(0, 46, 320, 15, BLACK);
@@ -447,7 +449,7 @@ function footer(s, { layout, keys, board, video, keyboard = false, pads = 0, fil
     });
     x += widths[ci][2] + gap;
   });
-  foot(s, { board, video, keyboard, pads });
+  foot(s, { board, video, keyboard, pads, bt, btConnected });
 }
 
 // Ui::message: the logo and one line (no card, no files)
@@ -493,7 +495,7 @@ function versions(s, offers, sel) {
 }
 
 // the version of version.txt runs on the board; the next minor one is "new" on GitHub (as tools/web_preview.js)
-const CUR = read('version.txt').toString().trim().replace(/-.*/, '');
+const CUR = VERSION.replace(/-.*/, '');
 const NEXT = CUR.replace(/^(\d+)\.(\d+)\..*/, (m, a, b) => `${a}.${Number(b) + 1}.0`);
 const shots = [
   ['16-bluetooth-es', 'es', s => bluetooth(s, { pads: [['8BitDo SN30 Pro', 0, false, 80], ['Xbox Wireless Controller', -1, false, -1],
@@ -525,7 +527,11 @@ const shots = [
   ['readme-networks', 'en', s => networks(s, [['Home', -48, false], ['Home-5G', -61, false], ['Neighbours', -79, false],
                                               ['Cafe guests', -70, true]], 0, 'Home')],
   ['9-wifi-es', 'es', s => wifi(s, { ssid: 'Casa', ip: '192.168.1.57', events: [['N_RECEIVED', 'MSPX.0.28.alpha.bin']] })],
-  ['readme-menu', 'en', s => menu(s, { sel: 0, ver: index(0, '1.4.11'), loaded: 'espectrum-1.4.11', countdown: 3, check: 'ok' })],
+  ['readme-menu', 'en', s => menu(s, { sel: 0, ver: index(0, '1.4.11'), loaded: 'espectrum-1.4.11', countdown: 3, check: 'ok',
+                                     keyboard: true, pads: 1, bt: 1, btConnected: 2 })],
+  ['readme-bluetooth', 'en', s => bluetooth(s, { pads: [['8BitDo SN30 Pro', 0, false, 80], ['Xbox Wireless Controller', -1, false, -1],
+    ['Pro Controller', 1, false, 30], ['Logitech K380', 2, true, 60]], sel: 3 })],
+  ['readme-help', 'en', s => help(s, true)],
   ['readme-sd', 'en', s => message(s, 'S_INSERT_SD')],
   ['readme-options', 'en', s => options(s, 7, [false, true, true, false, false, 3, 5, 3, 0, 0])],
   ['readme-video', 'en', s => videoModes(s, 6, 1, true)],

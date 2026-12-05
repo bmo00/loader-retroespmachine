@@ -29,7 +29,7 @@ const zips = new Map([
                       ['readme.txt', 1200, true]]],
 ]);
 // the version of version.txt runs on the board; the next minor one is "new" on GitHub
-const CUR = fs.readFileSync(path.join(ROOT, 'version.txt'), 'utf8').trim().replace(/-.*/, '');
+const CUR = (process.env.PREVIEW_VERSION || fs.readFileSync(path.join(ROOT, 'version.txt'), 'utf8').trim()).replace(/-.*/, '');
 const NEXT = CUR.replace(/^(\d+)\.(\d+)\..*/, (m, a, b) => `${a}.${Number(b) + 1}.0`);
 // versions on GitHub, as /api/github/scan answers
 const offers = [

@@ -160,6 +160,8 @@ waits for keys, together with the fingerprint (see [Fingerprints](#fingerprints)
 cached in `/.loader/cache`. `tools/check_firmware.py` reports which images fit (see [Tools](#tools)).
 
 ## Menu
+<img src="docs/images/help.png" width="480" alt="Help screen (F1) with the keys and the joystick buttons">
+
 | Key | Action |
 |---|---|
 | Left / Right | Emulator |
@@ -183,7 +185,8 @@ When an emulator is already loaded, or `default=` is set in `loader.ini`, it sta
 
 Under the version box, the main keys and what they do, with the filter in use (amber when it hides
 versions); the arrows of the box light up when the version changes. Below a Spectrum stripe, the
-foot: keyboard and joysticks found, board and loader version, video mode and site.
+foot: keyboard and joysticks found, board, the Bluetooth mark and the loader version, video mode and
+site.
 
 #### Version box
 The first line is the version selected; the second one says, separated by dashes:
@@ -291,7 +294,12 @@ away from the second port.
 #### Bluetooth controllers (B)
 On boards with PSRAM, Bluetooth pads work in the menu (classic Bluetooth and BLE: Xbox, DualShock,
 DualSense, Switch, 8BitDo and the others [Bluepad32](https://github.com/ricardoquesada/bluepad32)
-supports), two at a time, and a Bluetooth keyboard, whose keys do what those of a PS/2 one do. **B**, or the last row of the options, opens their screen:
+supports), two at a time, and a Bluetooth keyboard, whose keys do what those of a PS/2 one do.
+**B**, or the last row of the options, opens their screen:
+
+<img src="docs/images/bluetooth.png" width="480" alt="Bluetooth controllers screen">
+
+<img src="docs/images/bluetooth.png" width="480" alt="Bluetooth controllers screen">
 
 | Row | ENTER |
 |---|---|
