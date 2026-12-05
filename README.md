@@ -138,6 +138,23 @@ The loader reads each image and marks, next to its version, what keeps it from r
 | no ZX keyboard (amber) | the board is an ESPectrum+ and the image does not read its membrane keyboard (no `MCP23017` in it): only a PS/2 keyboard works | yes |
 | not compatible (red) | a zip entry that is encrypted or not stored nor deflated, or a ZIP64 file | no |
 
+### Size limit
+An emulator runs from the emulator slot, `esp0`: **1920 KB (1 966 080 bytes)**, the same size and
+place as in the official images (see [Flash layout](#flash-layout)). What counts is the app inside
+the file, not the file: the official downloads are whole flash images (bootloader, partition table
+and app at 0x40000), so the file is bigger than what is flashed.
+
+| Image | File | App |
+|---|---|---|
+| ESPectrum 1.5.pr4 | 2042 KB | 1786 KB |
+| ESPectrum 1.5.rc6 | 1834 KB | 1578 KB |
+| CPCESP 0.90.pr5 | 965 KB | 709 KB |
+
+A bigger app is not flashed: booting it says *Firmware too big for the slot*, with its size and the
+room (`2010 KB > 1920 KB`), and nothing is touched. `tools/check_firmware.py` reports it too. An
+update made by an emulator from its own menu goes to `esp1`, which has 1344 KB (see
+[Limitations](#limitations)).
+
 The partition table is read when the version is first shown; the texts are searched while the menu
 waits for keys, together with the fingerprint (see [Fingerprints](#fingerprints)), and both are
 cached in `/.loader/cache`. `tools/check_firmware.py` reports which images fit (see [Tools](#tools)).
@@ -607,6 +624,7 @@ ESP-IDF 4.4.8 with Arduino-ESP32 2.0.17 and FabGL as components:
 | `tools/release_notes.py <version>` | prints the section of `CHANGELOG.md` for a version |
 
 ## Limitations
+- An emulator app can take at most 1920 KB (see [Size limit](#size-limit)).
 - `esp1` has 1344 KB, so the update function of the emulators does not fit for ESPectrum and CPCESP
   images larger than that. To update, add the new image to the card (or send it over WiFi). An
   update made by an emulator replaces the network app, which W installs again from the card.
