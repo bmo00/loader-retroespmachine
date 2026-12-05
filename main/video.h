@@ -34,5 +34,5 @@ int videoFromKeys(int digit, char letter);
 const char * emulatorNamespace(const char * emulator, std::string const & version);
 
 // value of "videomode" for a version of an emulator, -1 if the loader does not know how it
-// stores it (see the table in README.md)
+// stores it (see the table in docs/emulator-settings.md)
 int emulatorVideoMode(const char * emulator, std::string const & version, int mode);

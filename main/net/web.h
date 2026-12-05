@@ -1,4 +1,4 @@
-// Web page and API for the firmware files, without password (see README.md):
+// Web page and API for the firmware files, without password (API in docs/technical.md):
 //   GET  /                       the page (page.html)
 //   GET  /api/info               version, language, free space, emulators
 //   GET  /api/list?emu=E         files of an emulator
