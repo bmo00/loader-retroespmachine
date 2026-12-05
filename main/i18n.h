@@ -12,14 +12,16 @@ enum Str {
   S_COPY_Q, S_YES_NO, S_ERR_MISSING, S_ERR_SAVE, S_ERR_FLASH, S_PRESS_KEY,
   S_ERR_COMPAT, S_SCAN_TITLE, S_SCAN_PRESS, S_SCAN_NEXT, S_FP_PENDING, S_FP_UNKNOWN, S_FP_KNOWN, S_FP_OFFICIAL, S_FP_MISMATCH, S_Q_MISMATCH,
   S_OPTIONS, S_OPT_LANGUAGE, S_OPT_VERIFY, S_OPT_SYNC, S_OPT_LOG, S_OPT_HELP, S_VIDEO_TITLE, S_VIDEO_HELP, S_VIDEO_BOOTKEYS, S_VIDEO_SYNC, S_VIDEO_SYNC_FAIL, S_Q_RESET, S_RESET_DONE, S_FILTER_ON, S_KEYS,
-  S_H_EMULATOR, S_H_VERSION, S_H_JUMP, S_H_ENDS, S_H_BOOT, S_H_RESET, S_H_FILTER, S_H_RESTART, S_H_VIDEO, S_H_OPTIONS, S_H_CREDITS, S_H_WIFI, S_H_CLOSE,
+  S_H_EMULATOR, S_H_VERSION, S_H_JUMP, S_H_ENDS, S_H_BOOT, S_H_RESET, S_H_FILTER, S_H_RESTART, S_H_VIDEO, S_H_OPTIONS, S_H_CREDITS, S_H_WIFI, S_H_BLUETOOTH, S_H_CLOSE,
   S_ERR_TOO_BIG, S_ERR_IMAGE, S_ERR_SDCHECK, S_ERR_READ, S_ERR_VERIFY, S_ERR_NVS,
   S_CANCELLED, S_Q_NVS_DAMAGED, S_Q_APP_DAMAGED, S_USING_PREV, S_WAIT, S_COPYING, S_KEEP_MODE, S_STAGE_ALPHA, S_STAGE_BETA, S_STAGE_PRERELEASE, S_STAGE_RC, S_STAGE_STABLE, S_INCOMPATIBLE, S_ERR_UPDATE,
   S_STARTING, S_SETTINGS_EMPTY, S_FROM, S_SAVED_COPY, S_UPD_INSTALL, S_NET_START, S_BOARD, S_UNKNOWN_BOARD,
   S_OPT_AUTOBOOT, S_OPT_SCAN, S_OPT_CENTER_X, S_OPT_CENTER_Y, S_OFF, S_BOARD_SHORT_UNKNOWN,
   S_NO_VERSIONS, S_NEEDS_PSRAM, S_NO_ZX_KEYBOARD, S_OLD_LAYOUT, S_ERR_PSRAM, S_OPT_PRERELEASES,
   S_F_VIDEO, S_F_HELP, S_F_FILTER, S_OPT_JOYSYNC, S_OPT_SAVER, S_MINUTES,
-  S_SPLASH_TITLE, S_SPLASH_CARD, S_SPLASH_BOARD, S_SPLASH_VIDEO, S_SPLASH_EMULATORS, S_SPLASH_VERSIONS, S_COUNT
+  S_SPLASH_TITLE, S_SPLASH_CARD, S_SPLASH_BOARD, S_SPLASH_VIDEO, S_SPLASH_EMULATORS, S_SPLASH_VERSIONS,
+  S_BT_PAIR, S_BT_PAIR_HINT, S_BT_PAIRED, S_BT_NONE, S_BT_CONNECTED, S_BT_NOT_CONNECTED, S_BT_Q_FORGET, S_BT_NO_PSRAM,
+  S_BT_FAILED, S_BT_STARTING, S_BT_HELP, S_BT_HELP_FORGET, S_COUNT
 };
 
 static const char * const STRINGS[S_COUNT][LANG_COUNT] = {
@@ -78,6 +80,7 @@ static const char * const STRINGS[S_COUNT][LANG_COUNT] = {
   { "Options", "Opciones", "Opções", "Opzioni", "Options" },
   { "Thanks to Eremus (demo)", "Agradecimientos a Eremus (demo)", "Agradecimentos ao Eremus (demo)", "Grazie a Eremus (demo)", "Merci à Eremus (démo)" },
   { "Firmware files over WiFi", "Pasar firmwares por WiFi", "Enviar firmwares por WiFi", "Trasferire firmware via WiFi", "Firmwares par WiFi" },
+  { "Bluetooth controllers", "Mandos Bluetooth", "Comandos Bluetooth", "Controller Bluetooth", "Manettes Bluetooth" },
   { "Press any key to go back", "Pulsa una tecla para volver", "Prima uma tecla para voltar", "Premi un tasto per tornare", "Une touche pour revenir" },
   { "Firmware too big for the slot", "Firmware demasiado grande", "Firmware demasiado grande", "Firmware troppo grande", "Firmware trop volumineux" },
   { "Not a valid ESP32 firmware", "No es un firmware de ESP32", "Não é um firmware ESP32", "Non è un firmware ESP32", "Firmware ESP32 non valide" },
@@ -131,4 +134,16 @@ static const char * const STRINGS[S_COUNT][LANG_COUNT] = {
   { "Video", "Vídeo", "Vídeo", "Video", "Vidéo" },
   { "Emulators", "Emuladores", "Emuladores", "Emulatori", "Émulateurs" },
   { "Versions", "Versiones", "Versões", "Versioni", "Versions" },
+  { "Pair a new controller", "Emparejar un mando nuevo", "Emparelhar um novo comando", "Associa un nuovo controller", "Associer une nouvelle manette" },
+  { "Put the controller in pairing mode", "Pon el mando en modo de emparejamiento", "Ponha o comando em modo de emparelhamento", "Metti il controller in modalità di associazione", "Mettez la manette en mode d'association" },
+  { "Paired controllers", "Mandos emparejados", "Comandos emparelhados", "Controller associati", "Manettes associées" },
+  { "None yet", "Ninguno todavía", "Nenhum ainda", "Ancora nessuno", "Aucune pour l'instant" },
+  { "connected", "conectado", "ligado", "connesso", "connectée" },
+  { "not connected", "no conectado", "não ligado", "non connesso", "non connectée" },
+  { "Forget this controller?", "¿Olvidar este mando?", "Esquecer este comando?", "Dimenticare questo controller?", "Oublier cette manette ?" },
+  { "Bluetooth needs a board with PSRAM", "Bluetooth necesita una placa con PSRAM", "O Bluetooth precisa de uma placa com PSRAM", "Il Bluetooth richiede una scheda con PSRAM", "Le Bluetooth requiert une carte avec PSRAM" },
+  { "Bluetooth stopped after an error", "Bluetooth detenido tras un error", "Bluetooth parado após um erro", "Bluetooth fermato dopo un errore", "Bluetooth arrêté après une erreur" },
+  { "starting", "iniciando", "a iniciar", "avvio", "démarrage" },
+  { "ENTER: choose     ESC: back", "ENTER: elegir     ESC: volver", "ENTER: escolher     ESC: voltar", "ENTER: scegli     ESC: indietro", "ENTRÉE : choisir     ESC : retour" },
+  { "ENTER: forget     ESC: back", "ENTER: olvidar     ESC: volver", "ENTER: esquecer     ESC: voltar", "ENTER: dimentica     ESC: indietro", "ENTRÉE : oublier     ESC : retour" },
 };

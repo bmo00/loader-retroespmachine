@@ -16,6 +16,7 @@ struct Config {
   bool videoSync = true;         // also set this video mode in the emulators
   bool joystickSync = true;      // turn on the joystick adapter in ESPectrum when one was found
   int screensaver = 5;           // minutes without a key before the screen saver, 0 off
+  bool bluetooth = true;         // Bluetooth pads in the menu, where the board has PSRAM
   bool ps2Port2 = true;          // ps2_port2=auto: listen on the second PS/2 port where it is free
   bool verify = false;           // check firmware fingerprints
   int videoTry = -1;             // mode waiting for confirmation, set by the V key

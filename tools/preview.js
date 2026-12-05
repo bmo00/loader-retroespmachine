@@ -153,18 +153,18 @@ function keepMode(s) {
 function help(s, pads = false) {
   s.fill(0, 0, 320, 240, BLACK);
   s.centered(160, 10, s.tr('S_KEYS'), AMBER);
-  const keys = ['', '', 'PgUp PgDn', 'Home End', 'ENTER', 'DEL', 'F', 'Ctrl+Alt+Del', 'V', 'O', 'C', 'W'];
-  const names = ['EMULATOR', 'VERSION', 'JUMP', 'ENDS', 'BOOT', 'RESET', 'FILTER', 'RESTART', 'VIDEO', 'OPTIONS', 'CREDITS', 'WIFI'];
+  const keys = ['', '', 'PgUp PgDn', 'Home End', 'ENTER', 'DEL', 'F', 'Ctrl+Alt+Del', 'V', 'O', 'C', 'W', 'B'];
+  const names = ['EMULATOR', 'VERSION', 'JUMP', 'ENDS', 'BOOT', 'RESET', 'FILTER', 'RESTART', 'VIDEO', 'OPTIONS', 'CREDITS', 'WIFI', 'BLUETOOTH'];
   keys.forEach((k, i) => {
-    const y = 30 + i * 15;
+    const y = 28 + i * 14;
     if (i < 2) { s.tri(20, y + 5, i === 0 ? 0 : 2, CYAN); s.tri(32, y + 5, i === 0 ? 1 : 3, CYAN); }
     else s.text(16, y, k, CYAN, true);
     s.text(96, y, s.tr(`S_H_${names[i]}`), WHITE, true);
   });
   if (pads) {  // Ui::padMark and the column of joystick buttons
     s.fill(298, 11, 3, 2, CYAN); s.fill(299, 13, 1, 4, GREY); s.fill(296, 17, 7, 3, CYAN); s.fill(301, 16, 1, 1, RED);
-    s.tri(290, 35, 0, AMBER); s.tri(302, 35, 1, AMBER); s.tri(290, 50, 2, AMBER); s.tri(302, 50, 3, AMBER);
-    [[4, 'A'], [9, 'START'], [11, 'MODE']].forEach(([r, b]) => s.text(310 - b.length * 6, 30 + r * 15, b, AMBER, true));
+    s.tri(290, 33, 0, AMBER); s.tri(302, 33, 1, AMBER); s.tri(290, 47, 2, AMBER); s.tri(302, 47, 3, AMBER);
+    [[4, 'A'], [9, 'START'], [11, 'MODE']].forEach(([r, b]) => s.text(310 - b.length * 6, 28 + r * 14, b, AMBER, true));
   }
   s.centered(160, 212, s.tr('S_H_CLOSE'), GREY, true);
 }
@@ -198,10 +198,15 @@ function options(s, sel, values, crt = false) {
   const NAMES = { en: 'English', es: 'Español', pt: 'Português', it: 'Italiano', fr: 'Français' };
   const checks = ['S_OPT_VERIFY', 'S_OPT_SYNC', 'S_OPT_JOYSYNC', 'S_OPT_LOG', 'S_OPT_PRERELEASES'];
   const named = ['S_OPT_AUTOBOOT', 'S_OPT_SAVER', 'S_OPT_SCAN', 'S_OPT_CENTER_X', 'S_OPT_CENTER_Y'];
-  for (let i = 0; i < 11; i++) {
-    const y = 32 + i * 16, usable = crt || i < 9;
+  for (let i = 0; i < 12; i++) {
+    const y = 30 + i * 15, usable = crt || i < 9 || i === 11;
     if (i === sel) s.box(12, y - 4, 296, 16, DARK, CYAN);
     let v;
+    if (i === 11) {  // Bluetooth controllers: their own screen
+      s.text(26, y + 1, s.tr('S_H_BLUETOOTH'), WHITE, true);
+      s.tri(294, y + 5, 1, CYAN);
+      continue;
+    }
     if (i === 0) {
       s.image(24, y - 3, img(`flag_${s.lang}`));
       s.text(56, y + 1, s.tr('S_OPT_LANGUAGE'), WHITE, true);
@@ -220,6 +225,36 @@ function options(s, sel, values, crt = false) {
     s.text(300 - v.length * 6, y + 1, v, usable ? CYAN : GREY, true);
   }
   s.centered(160, 212, s.tr('S_OPT_HELP'), GREY, true);
+  versionLabel(s);
+}
+
+// Bluetooth controllers (B), as Ui::bluetooth. pads: [name, seat or -1]; left: seconds of pairing
+function bluetooth(s, { on = true, pads = [], sel = 0, left = 0, state } = {}) {
+  s.fill(0, 0, 320, 240, BLACK);
+  s.centered(160, 10, s.tr('S_H_BLUETOOTH'), AMBER);
+  s.text(26, 76, s.tr('S_BT_PAIRED'), CYAN, true);
+  if (!pads.length) s.text(44, 97, s.tr('S_BT_NONE'), GREY, true);
+  const rowY = i => i < 2 ? 34 + i * 16 : 96 + (i - 2) * 16;
+  for (let i = 0; i < 2 + pads.length; i++) {
+    const y = rowY(i);
+    if (i === sel) s.box(12, y - 4, 296, 16, DARK, CYAN);
+    if (i === 0) {
+      checkbox(s, 26, y, on && state !== 'S_BT_NO_PSRAM');
+      s.text(44, y + 1, 'Bluetooth', on && state !== 'S_BT_NO_PSRAM' ? WHITE : GREY, true);
+    } else if (i === 1) {
+      s.text(44, y + 1, s.tr('S_BT_PAIR'), on && !state ? WHITE : GREY, true);
+      if (left) s.text(300 - `${left} s`.length * 6, y + 1, `${left} s`, AMBER, true);
+    } else {
+      const [name, seat] = pads[i - 2], live = seat >= 0;
+      s.box(28, y + 1, 7, 7, live ? GREEN : BLACK, live ? GREEN : GREY);
+      s.text(44, y + 1, name, live ? WHITE : GREY, true);
+      const t = live ? `${s.tr('S_BT_CONNECTED')} (${seat + 1})` : s.tr('S_BT_NOT_CONNECTED');
+      s.text(300 - t.length * 6, y + 1, t, live ? GREEN : GREY, true);
+    }
+  }
+  if (state) s.centered(160, 168, s.tr(state), state === 'S_BT_FAILED' ? RED : AMBER, true);
+  else if (left) s.centered(160, 168, s.tr('S_BT_PAIR_HINT'), AMBER, true);
+  s.centered(160, 212, s.tr(sel >= 2 ? 'S_BT_HELP_FORGET' : 'S_BT_HELP'), GREY, true);
   versionLabel(s);
 }
 
@@ -431,6 +466,11 @@ function versions(s, offers, sel) {
 const CUR = read('version.txt').toString().trim().replace(/-.*/, '');
 const NEXT = CUR.replace(/^(\d+)\.(\d+)\..*/, (m, a, b) => `${a}.${Number(b) + 1}.0`);
 const shots = [
+  ['16-bluetooth-es', 'es', s => bluetooth(s, { pads: [['8BitDo SN30 Pro', 0], ['Xbox Wireless Controller', -1], ['Pro Controller', 1]], sel: 3 })],
+  ['17-bluetooth-pairing-en', 'en', s => bluetooth(s, { pads: [['8BitDo SN30 Pro', 0]], sel: 1, left: 47 })],
+  ['18-bluetooth-no-psram-fr', 'fr', s => bluetooth(s, { state: 'S_BT_NO_PSRAM' })],
+  ['19-options-bluetooth-it', 'it', s => options(s, 11, [false, true, true, false, false, 3, 5, 3, 0, 0])],
+  ['7-help-en', 'en', help],
   ['15-marks-es', 'es', s => menu(s, { sel: 0, ver: index(0, '1.4.11'), loaded: 'espectrum-1.4.11', keyboard: true, pads: 2 })],
   ['14-help-pad-it', 'it', s => help(s, true)],
   ['12-searching-es', 'es', s => searching(s, [['clock', 'pool.ntp.org', 'OK', GREEN],

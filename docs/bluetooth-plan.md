@@ -135,11 +135,22 @@ From its public sources (1.4.15) and `sdkconfig.psram`:
 
 ## State
 
-- 1.4.0 (branch `feature/1.4.0`): the one app without Bluetooth, the new partition table and the
-  update through the emulator slot are written and build (1008 KB, static RAM 39.4 KB, IRAM 104 of
-  128 KB). Not tried on a board yet.
-- Next: the PSRAM policy (`SPIRAM_USE_MALLOC`, the fix for chips before revision 3), then Bluetooth
-  with the buffers of BTstack and Bluepad32 reserved when it starts.
+- 1.4.0 (branch `feature/1.4.0`), written and building, **not tried on a board yet**:
+  - the one app, the new partition table and the update through the emulator slot;
+  - the PSRAM policy (`SPIRAM_USE_MALLOC`, the fix for chips before revision 3) and the IRAM savings
+    above;
+  - Bluetooth in the menu (`main/bt.cpp`): Bluepad32 4.2.0 and BTstack as components
+    (`tools/get_components.sh`, `patches/btstack-*.patch`, `patches/bluepad32-*.patch`), started
+    only with PSRAM and `bluetooth=1`, otherwise `esp_bt_mem_release`; the pairings and the list of
+    pads in the `ldrnvs` partition; the screen to pair and forget pads; the radio stopped before
+    flashing; a guard that leaves Bluetooth off for one start after a crash with it on.
+- Measured with everything in: binary 1414 KB of 1856, IRAM 106.7 of 128 KB, static RAM 55.7 KB
+  (39.4 before: 10.2 KB belong to the controller libraries and are released where Bluetooth is not
+  started; BTstack and Bluepad32 keep 5.4 KB, their big buffers being reserved when they start, in
+  PSRAM).
+- Next: try it on the boards (free memory in the log when a pad connects); then phase 6, the
+  pairings shared with ESPectrum 1.5, without which a pad that keeps one key per host has to be
+  paired again when changing between the loader and ESPectrum.
 
 ## Phases
 

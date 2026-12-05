@@ -2,6 +2,10 @@
 #include "menu.h"
 #include "layout.h"
 #include "demo.h"
+#include "bt.h"
+#include "restart.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 #include <new>
 #include "esp_heap_caps.h"
 #include <stdio.h>
@@ -309,9 +313,9 @@ void Ui::help() {
   clear();
   centered(160, 10, tr(S_KEYS), AMBER);
   static const char * const KEY[] = { "", "", "PgUp PgDn", "Home End", "ENTER", membrane ? "DELETE" : "DEL", "F",
-                                      "Ctrl+Alt+Del", "V", "O", "C", "W" };
-  for (int i = 0; i < 12; ++i) {
-    int y = 30 + i * 15;
+                                      "Ctrl+Alt+Del", "V", "O", "C", "W", "B" };
+  for (int i = 0; i < 13; ++i) {
+    int y = 28 + i * 14;
     if (i < 2) {
       triangle(20, y + 5, i == 0 ? 0 : 2, CYAN);
       triangle(32, y + 5, i == 0 ? 1 : 3, CYAN);
@@ -321,10 +325,10 @@ void Ui::help() {
   // with a joystick: its buttons in a column on the right, under a joystick
   if (pads) {
     padMark(296, 11);
-    triangle(290, 35, 0, AMBER); triangle(302, 35, 1, AMBER);  // emulator: left, right
-    triangle(290, 50, 2, AMBER); triangle(302, 50, 3, AMBER);  // version: up, down
+    triangle(290, 33, 0, AMBER); triangle(302, 33, 1, AMBER);  // emulator: left, right
+    triangle(290, 47, 2, AMBER); triangle(302, 47, 3, AMBER);  // version: up, down
     static const struct { int row; const char * button; } BUTTONS[] = { { 4, "A" }, { 9, "START" }, { 11, "MODE" } };
-    for (auto const & b : BUTTONS) text(310 - (int) strlen(b.button) * 6, 30 + b.row * 15, b.button, AMBER, true);
+    for (auto const & b : BUTTONS) text(310 - (int) strlen(b.button) * 6, 28 + b.row * 14, b.button, AMBER, true);
   }
   centered(160, 212, tr(S_H_CLOSE), GREY, true);
   version();
@@ -406,10 +410,11 @@ bool Ui::confirmVideoMode() {
 
 
 void Ui::options(Config & c) {
-  enum { LANGUAGE, VERIFY, SYNC, JOYSYNC, LOG_FILE, PRERELEASES, AUTOBOOT, SAVER, SCAN, CENTER_X, CENTER_Y, ROWS };
+  enum { LANGUAGE, VERIFY, SYNC, JOYSYNC, LOG_FILE, PRERELEASES, AUTOBOOT, SAVER, SCAN, CENTER_X, CENTER_Y, BLUETOOTH, ROWS };
   // checkboxes first, then values; each row with its text
   static const Str LABEL[ROWS] = { S_OPT_LANGUAGE, S_OPT_VERIFY, S_OPT_SYNC, S_OPT_JOYSYNC, S_OPT_LOG, S_OPT_PRERELEASES,
-                                   S_OPT_AUTOBOOT, S_OPT_SAVER, S_OPT_SCAN, S_OPT_CENTER_X, S_OPT_CENTER_Y };
+                                   S_OPT_AUTOBOOT, S_OPT_SAVER, S_OPT_SCAN, S_OPT_CENTER_X, S_OPT_CENTER_Y,
+                                   S_H_BLUETOOTH };
   static const int AUTOBOOT_STEPS[] = { 0, 1, 2, 3, 5, 10, 15, 30 };
   static const int SAVER_STEPS[] = { 0, 1, 2, 5, 10, 15, 30, 60 };
   bool crt = VIDEO_SIGNAL[mode].w > 320;  // the position only moves the picture in the CRT modes
@@ -425,7 +430,7 @@ void Ui::options(Config & c) {
   };
   // one row, over its own background: moving or changing a value only redraws the rows involved
   auto row = [&](int i) {
-    int y = 32 + i * 16;
+    int y = 30 + i * 15;  // the frames of two rows share a line
     bool usable = crt || (i != CENTER_X && i != CENTER_Y);
     if (i == sel) box(12, y - 4, 296, 16, DARK, CYAN);
     else box(12, y - 4, 296, 16, BLACK, BLACK, 0);
@@ -437,6 +442,7 @@ void Ui::options(Config & c) {
       text(44, y + 1, tr(LABEL[i]), *value[i] ? WHITE : GREY, true);
       return;
     } else text(26, y + 1, tr(LABEL[i]), usable ? WHITE : GREY, true);
+    if (i == BLUETOOTH) { triangle(294, y + 5, 1, CYAN); return; }  // its own screen
     std::string v;
     if (i == LANGUAGE) v = LANG_NAME[c.lang];
     else if (i == AUTOBOOT) v = c.autoboot ? format("%d s", c.autoboot) : tr(S_OFF);
@@ -469,6 +475,7 @@ void Ui::options(Config & c) {
     else if (k == fabgl::VK_DOWN) sel = (sel + 1) % ROWS;
     else if (k == fabgl::VK_ESCAPE || k == fabgl::VK_o || k == fabgl::VK_O) return;
     else if (sel >= VERIFY && sel <= PRERELEASES) { if (change) *value[sel] = !*value[sel]; }
+    else if (sel == BLUETOOTH) { if (!change && k != fabgl::VK_RIGHT) continue; bluetooth(c); full = true; }
     else if (!dir) continue;
     else if (sel == LANGUAGE) { c.lang = (Lang)((c.lang + LANG_COUNT + dir) % LANG_COUNT); full = true; }
     else if (sel == AUTOBOOT) c.autoboot = step(c.autoboot, AUTOBOOT_STEPS, 8, dir);
@@ -479,6 +486,96 @@ void Ui::options(Config & c) {
     if (full) continue;
     if (was != sel) row(was);
     row(sel);
+  }
+}
+
+void Ui::bluetooth(Config & c) {
+  enum { ENABLE, PAIR, FIRST_PAD };
+  BtPad list[BT_PADS_MAX];
+  int count = 0, sel = 0, revision = -1, left = -1;
+  BtStatus status = bluetoothStatus();
+  auto rowY = [](int i) { return i < FIRST_PAD ? 34 + i * 16 : 96 + (i - FIRST_PAD) * 16; };
+  auto row = [&](int i) {
+    int y = rowY(i);
+    if (i == sel) box(12, y - 4, 296, 16, DARK, CYAN);
+    else box(12, y - 4, 296, 16, BLACK, BLACK, 0);
+    if (i == ENABLE) {
+      bool usable = status != BT_NO_PSRAM;
+      checkbox(26, y, usable && c.bluetooth);
+      text(44, y + 1, "Bluetooth", usable && c.bluetooth ? WHITE : GREY, true);
+      if (status == BT_STARTING) text(300 - textChars(tr(S_BT_STARTING)) * 6, y + 1, tr(S_BT_STARTING), AMBER, true);
+    } else if (i == PAIR) {
+      text(44, y + 1, tr(S_BT_PAIR), status == BT_ON ? WHITE : GREY, true);
+      if (left > 0) { std::string t = format("%d s", left); text(300 - (int) t.size() * 6, y + 1, t, AMBER, true); }
+    } else {
+      BtPad const & p = list[i - FIRST_PAD];
+      bool on = p.seat >= 0;
+      box(28, y + 1, 7, 7, on ? GREEN : BLACK, on ? GREEN : GREY);
+      text(44, y + 1, p.name, on ? WHITE : GREY, true);
+      std::string t = on ? std::string(tr(S_BT_CONNECTED)) + " (" + std::to_string(p.seat + 1) + ")" : std::string(tr(S_BT_NOT_CONNECTED));
+      text(300 - textChars(t) * 6, y + 1, t, on ? GREEN : GREY, true);
+    }
+  };
+  // what is going on, and the keys of the row
+  auto foot = [&]() {
+    box(0, 166, 320, 14, BLACK, BLACK, 0);
+    if (status == BT_NO_PSRAM) centered(160, 168, tr(S_BT_NO_PSRAM), AMBER, true);
+    else if (status == BT_FAILED) centered(160, 168, tr(S_BT_FAILED), RED, true);
+    else if (left > 0) centered(160, 168, tr(S_BT_PAIR_HINT), AMBER, true);
+    box(0, 210, 320, 12, BLACK, BLACK, 0);
+    centered(160, 212, tr(sel >= FIRST_PAD ? S_BT_HELP_FORGET : S_BT_HELP), GREY, true);
+  };
+  auto draw = [&]() {
+    clear();
+    centered(160, 10, tr(S_H_BLUETOOTH), AMBER);
+    text(26, 76, tr(S_BT_PAIRED), CYAN, true);
+    if (!count) text(44, rowY(FIRST_PAD) + 1, tr(S_BT_NONE), GREY, true);
+    for (int i = 0; i < FIRST_PAD + count; ++i) row(i);
+    foot();
+    version();
+  };
+  for (;;) {
+    // pads come and go, and the pairing counts down, while the screen waits for a key
+    int now = bluetoothRevision(), seconds = bluetoothPairingLeft();
+    if (now != revision) {
+      revision = now;
+      left = seconds;
+      status = bluetoothStatus();
+      count = bluetoothPads(list);
+      if (sel >= FIRST_PAD + count) sel = FIRST_PAD + count - 1;
+      draw();
+    } else if (seconds != left) {
+      bool hint = (seconds > 0) != (left > 0);
+      left = seconds;
+      row(PAIR);
+      if (hint) foot();
+    }
+    bool down = false;
+    auto k = ps2->keyboard()->getNextVirtualKey(&down, 250);
+    if (k == fabgl::VK_NONE || !down) continue;
+    int was = sel, rows = FIRST_PAD + count;
+    if (k == fabgl::VK_UP) sel = (sel + rows - 1) % rows;
+    else if (k == fabgl::VK_DOWN) sel = (sel + 1) % rows;
+    else if (k == fabgl::VK_ESCAPE || k == fabgl::VK_b || k == fabgl::VK_B) { bluetoothPair(false); return; }
+    else if (k == fabgl::VK_RETURN || k == fabgl::VK_KP_ENTER || k == fabgl::VK_SPACE) {
+      if (sel == ENABLE && status != BT_NO_PSRAM) {
+        // on or off for good needs its memory back, or kept: saved, and the menu starts again
+        c.bluetooth = !c.bluetooth;
+        c.save();
+        step(S_WAIT);
+        restartToMenu();
+      } else if (sel == PAIR && status == BT_ON) bluetoothPair(left <= 0);
+      else if (sel >= FIRST_PAD) {
+        bool yes = confirm(S_BT_Q_FORGET);
+        if (yes) {
+          bluetoothForget(list[sel - FIRST_PAD].addr);
+          for (int i = 0; i < 20 && bluetoothRevision() == revision; ++i) vTaskDelay(pdMS_TO_TICKS(50));
+        }
+        revision = -1;  // everything again, over the question
+      }
+      continue;
+    }
+    if (was != sel) { row(was); row(sel); foot(); }
   }
 }
 

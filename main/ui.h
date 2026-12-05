@@ -20,6 +20,9 @@ public:
   int chooseVideo();  // list of video modes; -1 if cancelled
   // language, checkboxes and values of loader.ini; changes them in place (the picture moves at once)
   void options(Config & c);
+  // Bluetooth pads (bt.h): on or off, pair one, the pads paired and forget one; from the options
+  // or with B. Turning Bluetooth on or off saves loader.ini and restarts the menu.
+  void bluetooth(Config & c);
   void loadImages(std::vector<Emulator> const & list);
   void message(Str s);
   // start-up screen: what is ready, one row at a time (value empty: still working on it)

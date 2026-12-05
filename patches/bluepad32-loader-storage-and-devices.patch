@@ -1,0 +1,78 @@
+diff -ruN a/arch/uni_property_esp32.c b/arch/uni_property_esp32.c
+--- a/arch/uni_property_esp32.c
++++ b/arch/uni_property_esp32.c
+@@ -13,6 +13,8 @@
+ #define PROPERTY_STRING_MAX_LEN 128
+ 
+ static const char* STORAGE_NAMESPACE = "bp32";
++// the partition of the loader: the default one belongs to the emulator
++static const char* STORAGE_PARTITION = "ldrnvs";
+ 
+ // Uses NVS for storage. Used in all ESP32 Bluepad32 platforms.
+ 
+@@ -31,7 +33,7 @@
+         return;
+     }
+ 
+-    err = nvs_open(STORAGE_NAMESPACE, NVS_READWRITE, &nvs_handle);
++    err = nvs_open_from_partition(STORAGE_PARTITION, STORAGE_NAMESPACE, NVS_READWRITE, &nvs_handle);
+     if (err != ESP_OK) {
+         loge("Could not open readwrite NVS storage, key: %s, err=%#x\n", p->name, err);
+         return;
+@@ -81,7 +83,7 @@
+         return ret;
+     }
+ 
+-    err = nvs_open(STORAGE_NAMESPACE, NVS_READONLY, &nvs_handle);
++    err = nvs_open_from_partition(STORAGE_PARTITION, STORAGE_NAMESPACE, NVS_READONLY, &nvs_handle);
+     if (err != ESP_OK) {
+         // Might be valid if no bp32 keys were stored
+         logd("Could not open readonly NVS storage, key:'%s'\n", p->name);
+@@ -118,11 +120,12 @@
+ }
+ 
+ void uni_property_init() {
+-    esp_err_t err = nvs_flash_init();
++    esp_err_t err = nvs_flash_init_partition(STORAGE_PARTITION);
+     if (err == ESP_ERR_NVS_NO_FREE_PAGES || err == ESP_ERR_NVS_NEW_VERSION_FOUND) {
+         logi("Erasing flash\n");
+-        ESP_ERROR_CHECK(nvs_flash_erase());
+-        err = nvs_flash_init();
++        nvs_flash_erase_partition(STORAGE_PARTITION);
++        err = nvs_flash_init_partition(STORAGE_PARTITION);
+     }
+-    ESP_ERROR_CHECK(err);
++    if (err != ESP_OK)
++        loge("No storage for the properties, err=%#x\n", err);
+ }
+diff -ruN a/uni_hid_device.c b/uni_hid_device.c
+--- a/uni_hid_device.c
++++ b/uni_hid_device.c
+@@ -8,6 +8,7 @@
+ #include <sys/time.h>
+ 
+ #include "sdkconfig.h"
++#include "esp_heap_caps.h"
+ 
+ #include "bt/uni_bt_allowlist.h"
+ #include "bt/uni_bt_bredr.h"
+@@ -52,7 +53,8 @@
+ 
+ #define MISC_BUTTON_DELAY_MS 200
+ 
+-static uni_hid_device_t g_devices[CONFIG_BLUEPAD32_MAX_DEVICES];
++// taken at set-up: no memory is held while Bluetooth is off
++static uni_hid_device_t* g_devices;
+ static const bd_addr_t zero_addr = {0, 0, 0, 0, 0, 0};
+ 
+ static void process_misc_button_system(uni_hid_device_t* d);
+@@ -62,6 +64,9 @@
+ static void start_connection_timeout(uni_hid_device_t* d);
+ 
+ void uni_hid_device_setup(void) {
++    if (!g_devices)
++        g_devices = heap_caps_calloc_prefer(CONFIG_BLUEPAD32_MAX_DEVICES, sizeof(uni_hid_device_t), 2, MALLOC_CAP_SPIRAM, MALLOC_CAP_DEFAULT);
++    btstack_assert(g_devices);
+     for (int i = 0; i < CONFIG_BLUEPAD32_MAX_DEVICES; i++)
+         uni_hid_device_init(&g_devices[i]);
+ }

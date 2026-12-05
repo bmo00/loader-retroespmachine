@@ -2,6 +2,7 @@
 // from GitHub. The same app as the menu, which starts it with the W key through a restart (restart.h),
 // so it has all the memory; ESC, F12 or CTRL+ALT+DEL restart into the menu. It never touches the NVS
 // partition, which holds the emulator settings.
+#include "bt.h"
 #include <stdio.h>
 #include "esp_ota_ops.h"
 #include "esp_random.h"
@@ -156,6 +157,7 @@ static void versionsScreen() {
 }
 
 void networkMain() {
+  bluetoothBegin(false, false);  // no Bluetooth in the WiFi mode: its memory back to the heap, before anything asks for some
   BoardInfo board = detectBoard();  // before PS/2: it uses GPIO 26 and 27 for a moment
   inputBegin(PS2, board);  // keyboard and joysticks (ESPjoy)
   if (board.zxKeyboard || board.mcpKeyboard) zxStart(PS2.keyboard(), board.zxKeyboard ? ZX_SHIFT_REGISTER : ZX_MCP23017);

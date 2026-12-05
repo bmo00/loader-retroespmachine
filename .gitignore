@@ -8,3 +8,5 @@ out/
 main/generated/
 dependencies.lock
 node_modules/
+components/btstack/
+components/bluepad32/

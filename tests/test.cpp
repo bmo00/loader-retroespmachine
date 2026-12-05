@@ -717,6 +717,19 @@ static void testPads() {
   CHECK(padKey(PAD_B) == PADKEY_ESCAPE && padKey(PAD_C) == PADKEY_ESCAPE && padKey(PAD_Y) == PADKEY_ESCAPE);
   CHECK(padKey(PAD_START) == PADKEY_OPTIONS && padKey(PAD_MODE) == PADKEY_WIFI && padKey(PAD_Z) == PADKEY_SCREENSHOT);
   CHECK(padKey(PAD_BUTTONS) == PADKEY_NONE && std::string(padButtonName(PAD_A)) == "A");
+  // Bluetooth pads (Bluepad32 values): D-pad, the left stick past half its travel, buttons
+  auto bit = [](PadButton b) { return (uint16_t)(1 << b); };
+  CHECK(btPadMask(0, 0, 0, 0, 0) == 0);
+  CHECK(btPadMask(1, 0, 0, 0, 0) == bit(PAD_UP) && btPadMask(2, 0, 0, 0, 0) == bit(PAD_DOWN));
+  CHECK(btPadMask(4, 0, 0, 0, 0) == bit(PAD_RIGHT) && btPadMask(8, 0, 0, 0, 0) == bit(PAD_LEFT));
+  CHECK(btPadMask(0, 0, 0, -400, 0) == bit(PAD_LEFT) && btPadMask(0, 0, 0, 400, 0) == bit(PAD_RIGHT));
+  CHECK(btPadMask(0, 0, 0, 0, -400) == bit(PAD_UP) && btPadMask(0, 0, 0, 0, 400) == bit(PAD_DOWN));
+  CHECK(btPadMask(0, 0, 0, 200, -200) == 0);  // a stick that does not rest at the centre
+  CHECK(btPadMask(0, 1, 0, 0, 0) == bit(PAD_A) && btPadMask(0, 2, 0, 0, 0) == bit(PAD_B));
+  CHECK(btPadMask(0, 4, 0, 0, 0) == bit(PAD_X) && btPadMask(0, 8, 0, 0, 0) == bit(PAD_Y));
+  CHECK(btPadMask(0, 0x30, 1, 0, 0) == 0);  // shoulder buttons and the system button: nothing
+  CHECK(btPadMask(0, 0, 2, 0, 0) == bit(PAD_MODE) && btPadMask(0, 0, 4, 0, 0) == bit(PAD_START) && btPadMask(0, 0, 8, 0, 0) == bit(PAD_Z));
+  CHECK(btPadMask(5, 3, 0, 0, 0) == (bit(PAD_UP) | bit(PAD_RIGHT) | bit(PAD_A) | bit(PAD_B)));
 }
 
 // Every text fits its place on the screen, in every language and with every keyboard: what was
@@ -757,16 +770,27 @@ static void testTextWidths() {
       fits("option with value", l, STRINGS[r.label][l], (300 - value - 4 - 26) / 6);
     }
     // help (F1): from x 96; rows with a joystick button stop at its column (x 280)
-    for (int r = 0; r < 12; ++r) {
+    for (int r = 0; r < 13; ++r) {
       bool button = r == 0 || r == 1 || r == 4 || r == 9 || r == 11;
       fits("help row", l, STRINGS[S_H_EMULATOR + r][l], button ? (280 - 96) / 6 : (318 - 96) / 6);
     }
+    // Bluetooth screen: rows from x 44 to 300, a pad with its name (24) and its state at the right
+    fits("title", l, STRINGS[S_H_BLUETOOTH][l], 40);
+    fits("option", l, STRINGS[S_H_BLUETOOTH][l], (288 - 26) / 6);
+    fits("bluetooth row", l, std::string(STRINGS[S_BT_PAIR][l]) + " 60 s", (300 - 44) / 6);
+    fits("bluetooth row", l, STRINGS[S_BT_NONE][l], (300 - 44) / 6);
+    fits("bluetooth row", l, std::string("Bluetooth ") + STRINGS[S_BT_STARTING][l], (300 - 44) / 6);
+    fits("bluetooth pad", l, std::string(STRINGS[S_BT_CONNECTED][l]) + " (2)", (300 - 44) / 6 - 24 - 1);
+    fits("bluetooth pad", l, STRINGS[S_BT_NOT_CONNECTED][l], (300 - 44) / 6 - 24 - 1);
+    fits("bluetooth heading", l, STRINGS[S_BT_PAIRED][l], 48);
+    for (Str s : { S_BT_PAIR_HINT, S_BT_NO_PSRAM, S_BT_FAILED }) fits("bluetooth state", l, STRINGS[s][l], 53);
+    fits("question", l, STRINGS[S_BT_Q_FORGET][l], 33);
     // start-up rows: label from x 40, a dot, value up to 18 characters ending at x 280 (8 pixels each)
     for (Str s : { S_SPLASH_CARD, S_SPLASH_BOARD, S_SPLASH_VIDEO, S_SPLASH_EMULATORS, S_SPLASH_VERSIONS })
       fits("start-up row", l, STRINGS[s][l], (240 - 8 - 16 * 8) / 8);
     // lines of help at the bottom, small font across the screen, with every keyboard
     for (int k = 0; k < 4; ++k) {
-      for (Str s : { S_OPT_HELP, S_VIDEO_HELP, S_VIDEO_BOOTKEYS, S_H_CLOSE }) fits("help line", l, keyNames(STRINGS[s][l], k & 1, k & 2), 53);
+      for (Str s : { S_OPT_HELP, S_VIDEO_HELP, S_VIDEO_BOOTKEYS, S_H_CLOSE, S_BT_HELP, S_BT_HELP_FORGET }) fits("help line", l, keyNames(STRINGS[s][l], k & 1, k & 2), 53);
       for (NStr s : { N_HELP, N_LIST_HELP, N_VERSIONS_HELP, N_INPUT_HELP }) fits("network help line", l, keyNames(NSTRINGS[s][l], k & 1, k & 2), 53);
       fits("yes / no", l, keyNames(STRINGS[S_YES_NO][l], k & 1, k & 2), 40);
     }

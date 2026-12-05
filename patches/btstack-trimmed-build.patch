@@ -1,0 +1,159 @@
+diff -ruN a/CMakeLists.txt b/CMakeLists.txt
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -1,4 +1,4 @@
+-# Needed to include the lwIP's HTTP app, which is not included by default.
++# Trimmed for the loader: no audio codecs, mesh, lwIP glue or console.
+ set(IDF_PATH $ENV{IDF_PATH})
+ 
+ if (CMAKE_HOST_WIN32)
+@@ -8,10 +8,7 @@
+ set(include_dirs
+     "3rd-party/bluedroid/decoder/include"
+     "3rd-party/bluedroid/encoder/include"
+-    "3rd-party/hxcmod-player"
+-    "3rd-party/hxcmod-player/mods"
+     "3rd-party/lc3-google/include"
+-    "3rd-party/lwip/dhcp-server"
+     "3rd-party/md5"
+     "3rd-party/yxml"
+     "src/classic"
+@@ -21,27 +18,16 @@
+     "src"
+     "platform/embedded"
+     "platform/freertos"
+-    "platform/lwip"
+-    "${IDF_PATH}/components/lwip/lwip/src/include"
+     "include")
+ 
+ set(src_dirs
+-    "3rd-party/bluedroid/decoder/srce"
+-    "3rd-party/bluedroid/encoder/srce"
+-    "3rd-party/hxcmod-player"
+-    "3rd-party/hxcmod-player/mods"
+-    "3rd-party/lwip/dhcp-server"
+     "3rd-party/md5"
+     "3rd-party/micro-ecc"
+     "3rd-party/yxml"
+     "src/ble/gatt-service"
+     "src/ble"
+-    "src/mesh"
+     "src/"
+-    "platform/embedded"
+     "platform/freertos"
+-    "platform/lwip"
+-    "${IDF_PATH}/components/lwip/lwip/src/apps/http"
+     ".")
+ 
+ if(${CONFIG_BTSTACK_AUDIO})
+@@ -51,8 +37,9 @@
+         set(exclude_srcs "btstack_audio_esp32_v5.c")
+     endif()
+ else()
+-    set(exclude_srcs "btstack_audio_esp32_v4.c" "btstack_audio_esp32_v5.c")
++    set(exclude_srcs "btstack_audio_esp32_v4.c" "btstack_audio_esp32_v5.c" "es8388.c")
+ endif()
++list(APPEND exclude_srcs "btstack_stdio_esp32.c" "platform/freertos/btstack_uart_block_freertos.c")
+ 
+ if(CONFIG_IDF_TARGET_ESP32)
+         list(APPEND src_dirs "src/classic")
+@@ -66,7 +53,6 @@
+         "nvs_flash"
+         "bt"
+         "driver"
+-        "lwip"
+         "vfs"
+         )
+ 
+diff -ruN a/include/btstack_config.h b/include/btstack_config.h
+--- a/include/btstack_config.h
++++ b/include/btstack_config.h
+@@ -9,7 +9,6 @@
+ 
+ // Port related features
+ #define HAVE_ASSERT
+-#define HAVE_BTSTACK_STDIN
+ #define HAVE_EMBEDDED_TIME_MS
+ #define HAVE_FREERTOS_INCLUDE_PREFIX
+ #define HAVE_FREERTOS_TASK_NOTIFICATIONS
+@@ -23,7 +22,6 @@
+ // BTstack features that can be enabled
+ #define ENABLE_PRINTF_HEXDUMP
+ #define ENABLE_LOG_ERROR
+-#define ENABLE_LOG_INFO
+ 
+ // Enable Classic/LE based on esp-idf sdkconfig
+ #include "sdkconfig.h"
+@@ -39,23 +37,19 @@
+ // Classic configuration
+ #ifdef ENABLE_CLASSIC
+ 
+-#define ENABLE_HFP_WIDE_BAND_SPEECH
+ 
+-#define ENABLE_SCO_OVER_HCI
+ 
+ // mainly needed for AVRCP Browsing, can be removed otherwise to reduce code size
+-#define ENABLE_L2CAP_ENHANCED_RETRANSMISSION_MODE
+ 
+ // work around to link layer issues in ESP32
+ // https://github.com/espressif/esp-idf/issues/5494
+-#define ENABLE_CLASSIC_LEGACY_CONNECTIONS_FOR_SCO_DEMOS
+ 
+ // support CTKD if LE is available, too
+ #ifdef ENABLE_BLE
+ #define ENABLE_CROSS_TRANSPORT_KEY_DERIVATION
+ #endif
+ 
+-#define NVM_NUM_LINK_KEYS 16
++#define NVM_NUM_LINK_KEYS 4
+ 
+ #endif
+ 
+@@ -64,29 +58,13 @@
+ 
+ #define ENABLE_L2CAP_LE_CREDIT_BASED_FLOW_CONTROL_MODE
+ #define ENABLE_LE_CENTRAL
+-#define ENABLE_LE_DATA_LENGTH_EXTENSION
+ #define ENABLE_LE_PERIPHERAL
+ #define ENABLE_LE_SECURE_CONNECTIONS
+ // ESP32 supports ECDH HCI Commands, but micro-ecc lib is already provided anyway
+ #define ENABLE_MICRO_ECC_FOR_LE_SECURE_CONNECTIONS
+ 
+-#define NVM_NUM_DEVICE_DB_ENTRIES 16
++#define NVM_NUM_DEVICE_DB_ENTRIES 4
+ 
+-// Mesh Configuration
+-#define ENABLE_MESH
+-#define ENABLE_MESH_ADV_BEARER
+-#define ENABLE_MESH_GATT_BEARER
+-#define ENABLE_MESH_PB_ADV
+-#define ENABLE_MESH_PB_GATT
+-#define ENABLE_MESH_PROVISIONER
+-#define ENABLE_MESH_PROXY_SERVER
+-
+-#define MAX_NR_MESH_SUBNETS            2
+-#define MAX_NR_MESH_TRANSPORT_KEYS    16
+-#define MAX_NR_MESH_VIRTUAL_ADDRESSES 16
+-
+-// allow for one NetKey update
+-#define MAX_NR_MESH_NETWORK_KEYS      (MAX_NR_MESH_SUBNETS+1)
+ 
+ #endif
+ 
+@@ -95,12 +73,12 @@
+ #ifdef ENABLE_CLASSIC
+ 
+ // ACL buffer large enough for Ethernet frame in BNEP/PAN
+-#define HCI_ACL_PAYLOAD_SIZE (1691 + 4)
++#define HCI_ACL_PAYLOAD_SIZE 1024
+ 
+ #define HCI_HOST_ACL_PACKET_LEN 1024
+-#define HCI_HOST_ACL_PACKET_NUM 20
+-#define HCI_HOST_SCO_PACKET_LEN 60
+-#define HCI_HOST_SCO_PACKET_NUM 10
++#define HCI_HOST_ACL_PACKET_NUM 4
++#define HCI_HOST_SCO_PACKET_LEN 0
++#define HCI_HOST_SCO_PACKET_NUM 0
+ 
+ #else
+ 

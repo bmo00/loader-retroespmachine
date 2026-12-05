@@ -83,6 +83,11 @@ video_sync=1
 ; Default: 1
 joystick_sync=1
 
+; Bluetooth pads in the menu, on boards with PSRAM (B key, or the options): pair them there.
+;   0 = Bluetooth never starts, 1 = on
+; Default: 1
+bluetooth=1
+
 ; Minutes without a key in the menu before the screen saver (the logo moving over a black
 ; screen; any key brings the menu back). Also in the O screen.
 ;   0 = never, 1..60

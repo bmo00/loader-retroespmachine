@@ -21,7 +21,10 @@
   for (;;) {}
 }
 
+bool bluetoothStop();  // bt.h: the pads are told before the radio goes away
+
 [[noreturn]] static inline void restartToMenu() {
+  bluetoothStop();
   REG_WRITE(RTC_CNTL_STORE0_REG, LOADER_MENU_MAGIC);
   esp_restart();
 }

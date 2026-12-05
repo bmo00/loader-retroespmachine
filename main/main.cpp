@@ -9,6 +9,7 @@
 //            /.loader/settings/<emulator>/...      settings saved for each firmware
 //            /.loader/cache/                      fingerprints and compatibility
 //            /.loader/update.bin                  a new version of the loader, installed at start-up
+#include "bt.h"
 #include <stdio.h>
 #include <algorithm>
 #include "esp_ota_ops.h"
@@ -268,6 +269,10 @@ extern "C" void app_main() {
     loaded = loadedId();  // none after the first step of an update that failed later
   }
 
+  // Bluetooth pads, or their memory back to the heap; after the update above, which writes the
+  // flash and restarts
+  bluetoothBegin(config.bluetooth, board.psramKB > 0);
+
   if (trying) {
     ui.menu(list, ver, sel, loaded, 0);
     PS2.keyboard()->emptyVirtualKeyQueue();
@@ -292,6 +297,7 @@ extern "C" void app_main() {
   int64_t lastKey = nowMs();  // for the screen saver
   int64_t activityAt = nowMs() + 5000;  // the PS/2 ports in the log
   int loggedKeys[2] = { -1, -1 };
+  int btLogged = -1;  // Bluetooth changes in the log
   for (;;) {
     bool down = false;
     // fingerprints are computed in small steps while no key is waiting
@@ -314,6 +320,13 @@ extern "C" void app_main() {
           LOG("PS/2 port %d: %d keys since start-up, %d from a joystick, last %d", p, keys, pads, last);
         }
       }
+    }
+    if (bluetoothRevision() != btLogged) {
+      btLogged = bluetoothRevision();
+      BtPad pads[BT_PADS_MAX];
+      int n = bluetoothPads(pads), on = 0;
+      for (int i = 0; i < n; ++i) if (pads[i].seat >= 0) { ++on; LOG("Bluetooth pad %d: %s", pads[i].seat + 1, pads[i].name); }
+      LOG("Bluetooth status %d, %d pads paired, %d connected, %u bytes free", (int) bluetoothStatus(), n, on, (unsigned) esp_get_free_heap_size());
     }
     if (arrowUntil && nowMs() >= arrowUntil) { arrowUntil = 0; ui.versionArrows(-1); }
     if (k != fabgl::VK_NONE) lastKey = nowMs();
@@ -381,6 +394,7 @@ extern "C" void app_main() {
           LOG("WiFi mode");
           restartToNetwork();  // the same app, started again with all the memory for WiFi
         case fabgl::VK_c: case fabgl::VK_C: ui.credits(); break;
+        case fabgl::VK_b: case fabgl::VK_B: ui.bluetooth(config); break;
         case fabgl::VK_o: case fabgl::VK_O: {
           bool wasVerify = config.verify;
           ui.options(config);
@@ -436,8 +450,14 @@ extern "C" void app_main() {
     if (boot) {
       fingerprints.stop();  // the card is needed for flashing
       rememberVersion(list[sel].versions[ver[sel]].id);
+      // the pads are let go and the radio stops: the flash is written with nothing else running
+      bool radio = bluetoothStop();
+      if (radio) LOG("Bluetooth stopped");
       ui.error(launch(list[sel].versions[ver[sel]], ui, config.videoSync ? config.video : -1, config.joystickSync));  // only returns on failure
-      do { k = PS2.keyboard()->getNextVirtualKey(&down, -1); } while (!down);
+      // Bluetooth only comes back with a restart: after a key, or by itself (the pad cannot press one now)
+      int64_t until = radio ? nowMs() + 20000 : 0;
+      do { k = PS2.keyboard()->getNextVirtualKey(&down, radio ? 500 : -1); } while (!(down && k != fabgl::VK_NONE) && (!radio || nowMs() < until));
+      if (radio) restartToMenu();
       loaded = loadedId();
       PS2.keyboard()->emptyVirtualKeyQueue();
       ui.menu(list, ver, sel, loaded, 0);

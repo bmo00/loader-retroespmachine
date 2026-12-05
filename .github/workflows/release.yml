@@ -118,10 +118,7 @@ jobs:
 
       - name: Components
         run: |
-          git clone --depth 1 -b 2.0.17 https://github.com/espressif/arduino-esp32 components/arduino
-          git clone https://github.com/fdivitto/FabGL components/fabgl
-          git -C components/fabgl checkout 484eeac
-          for p in patches/*.patch; do git -C components/fabgl apply "../../$p"; done
+          bash tools/get_components.sh
           mkdir -p main/generated
           cp prepared/assets.inc main/generated/
 

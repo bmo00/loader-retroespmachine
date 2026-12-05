@@ -5,6 +5,17 @@
 **The partition table changes: boards with 1.3.1 or older need `loader-full` flashed once over USB.**
 The card stays as it is.
 
+### Added
+- **Bluetooth controllers** in the menu, on boards with PSRAM (Bluepad32 and BTstack): two pads at a
+  time, classic Bluetooth and BLE. A screen (B, or the last row of the options) turns Bluetooth on
+  or off, pairs a pad (60 seconds), lists the pads paired with their state and forgets one. Paired
+  pads connect by themselves; others are ignored outside the pairing. The pads are let go before an
+  emulator is flashed or started. `bluetooth=` in `loader.ini`.
+- One binary for every board: without PSRAM Bluetooth is never started and its memory goes back to
+  the heap; with PSRAM, big allocations (TLS, zip window, WiFi buffers) go there by themselves.
+- A partition for the settings of the loader that live in the flash (`ldrnvs`, 48 KB taken from
+  `ldrstate`): the Bluetooth pairings, apart from the settings of the emulators.
+
 ### Changed
 - **One app** for the menu and the WiFi transfer, in a partition of 1856 KB (it was two apps, 512 and
   1344 KB): W restarts it in its WiFi mode, with all the memory for WiFi, and leaving comes back to

@@ -18,6 +18,7 @@ without taking the card out.
 - [Menu](#menu)
   - [Boards](#boards)
   - [Joysticks (ESPjoy)](#joysticks-espjoy)
+  - [Bluetooth controllers (B)](#bluetooth-controllers-b)
 - [WiFi transfer](#wifi-transfer)
   - [Updates over WiFi](#updates-over-wifi)
   - [Versions from GitHub](#versions-from-github)
@@ -157,6 +158,7 @@ cached in `/.loader/cache`. `tools/check_firmware.py` reports which images fit (
 | C | Thanks screen |
 | Print Screen | Screenshot: `/.loader/screenshots/screen-0001.bmp`, `-0002`... (any screen, also in the WiFi mode; the top left corner flashes when it is saved) |
 | W | WiFi transfer |
+| B | Bluetooth controllers |
 | F1 | Help |
 | Ctrl+Alt+Delete, F12 | Restart the loader |
 
@@ -204,6 +206,7 @@ On the right of the box, a thin bar shows where the version is among the ones sh
 | Screen saver | off, 1, 2, 5, 10, 15, 30 or 60 minutes without a key in the menu (`screensaver`): the logo moves over a black screen; any key brings the menu back and does nothing else |
 | Seconds on each mode (video search) | 2 to 10 (`scan_seconds`) |
 | Picture position, horizontal and vertical (CRT) | -16 to 16 (`center_x`, `center_y`); the picture moves while it is changed. Only in the CRT modes |
+| Bluetooth controllers | opens [their screen](#bluetooth-controllers-b) |
 
 Leaving the screen saves the options to `loader.ini` and applies them at once. The board the loader
 runs on is shown in the bottom left corner of the menu (see [Boards](#boards)).
@@ -267,6 +270,29 @@ boards, where a PS/2 keyboard counts too) sets its *second PS/2 device* (`PS2Dev
 adapter* if it was *none*. Any other value, a mouse for example, is left as it is. ESPectrum then
 reads the joystick as it would after choosing it in its own menu. `ps2_port2=off` keeps the loader
 away from the second port.
+
+
+#### Bluetooth controllers (B)
+On boards with PSRAM, Bluetooth pads work in the menu (classic Bluetooth and BLE: Xbox, DualShock,
+DualSense, Switch, 8BitDo and the others [Bluepad32](https://github.com/ricardoquesada/bluepad32)
+supports), two at a time. **B**, or the last row of the options, opens their screen:
+
+| Row | ENTER |
+|---|---|
+| Bluetooth | on or off (`bluetooth` in `loader.ini`); the menu restarts to apply it |
+| Pair a new controller | for 60 seconds any pad in pairing mode is accepted and remembered |
+| each pad paired (up to 4), with *connected (1)* or *(2)*, or *not connected* | forget it (asks first): it is disconnected and its keys deleted |
+
+A pad that was paired connects by itself when it is turned on; any other one is ignored outside the
+pairing. Its buttons do what those of a DB9 joystick do: D-pad or left stick the arrows, A (the
+lower button) and X ENTER, B (the right one) and Y ESC, START the options, SELECT the WiFi transfer, CAPTURE a
+screenshot. Before an emulator is flashed or started the pads are disconnected and the radio stops,
+so they are free for the emulator.
+
+Boards without PSRAM (some ESPectrum boards) run the same binary: Bluetooth is never started there
+and its memory is given back, and the screen says so. Should a start with Bluetooth end in a crash,
+the next one leaves it off and says so on this screen. The pairings are kept in the flash
+(`ldrnvs`), apart from the settings of the emulators.
 
 ## WiFi transfer
 W restarts the loader in its WiFi mode (the same app, started again so that WiFi has all the memory),
@@ -481,6 +507,7 @@ every option.
 | `video_sync` | 1 writes the video mode into the emulator settings | 1 |
 | `joystick_sync` | 1 turns the joystick adapter on in ESPectrum when the loader found one | 1 |
 | `screensaver` | minutes without a key before the screen saver, 0 never | 5 |
+| `bluetooth` | 1 starts Bluetooth for pads in the menu, on boards with PSRAM | 1 |
 | `ps2_port2` | `auto` listens on the second PS/2 port where it is free, `off` leaves it alone | `auto` |
 | `center_x`, `center_y` | position of the menu in the CRT modes, -16 to 16 | 0 |
 | `language` | `en`, `es`, `pt`, `it`, `fr` | `en` |
@@ -552,7 +579,9 @@ A file in the database is shown with its real version, whatever its name.
     0x220000  +----------------+---------+
               | loader         | 1856 KB | the menu and the WiFi mode (factory partition)
     0x3F0000  +----------------+---------+
-              | ldrstate       |   64 KB | what is loaded in esp0
+              | ldrstate       |   16 KB | what is loaded in esp0
+    0x3F4000  +----------------+---------+
+              | ldrnvs         |   48 KB | settings of the loader kept in the flash: Bluetooth pairings
     0x400000  +----------------+---------+
 
 `nvs`, `otadata` and `esp0` have the offsets of the official emulator images, so their apps run
@@ -560,12 +589,10 @@ unchanged. Emulators are started with a reset of the RTC domain too, as ESPectru
 hard reset. The partition table is `partitions.csv`.
 
 ## Building
-ESP-IDF 4.4.8 with Arduino-ESP32 2.0.17 and FabGL as components:
+ESP-IDF 4.4.8 with Arduino-ESP32 2.0.17, FabGL, Bluepad32 4.2.0 and its BTstack as components, which
+`tools/get_components.sh` downloads and patches (`patches/`):
 
-    git clone --depth 1 -b 2.0.17 https://github.com/espressif/arduino-esp32 components/arduino
-    git clone https://github.com/fdivitto/FabGL components/fabgl
-    git -C components/fabgl checkout 484eeac
-    for p in patches/*.patch; do git -C components/fabgl apply "../../$p"; done
+    bash tools/get_components.sh
     npm install playwright && npx playwright install chromium
     node tools/make_assets.js
     idf.py build                 # the loader
@@ -573,6 +600,14 @@ ESP-IDF 4.4.8 with Arduino-ESP32 2.0.17 and FabGL as components:
 - `patches/fabgl-keyboard-boot-keys.patch` removes the "set scancode set 2" command FabGL sends after
   resetting the keyboard; many keyboards forget the keys held down after it (ESPectrum's FabGL does
   the same).
+- `patches/fabgl-drawing-out-of-iram.patch` moves the drawing code of the 64 colour controller out of
+  IRAM, which the Bluetooth controller needs.
+- `patches/btstack-*.patch` and `patches/bluepad32-*.patch`: only what pads need is built (no audio,
+  mesh, console or boards of Bluepad32), small buffers reserved when Bluetooth starts, and the keys
+  in the `ldrnvs` partition instead of the settings of the emulator.
+- One binary for every board: `sdkconfig.defaults` builds it with PSRAM support (used when there is
+  one, with the fix for ESP32 chips before revision 3) and with the Bluetooth controller, whose memory
+  goes back to the heap where it is not started.
 - `tools/make_assets.js` downloads the logos and flags from the official sites and writes
   `main/generated/assets.inc`. They belong to their authors and only appear in this repository in
   the screenshots of `docs/images`; without them the firmware builds and the menu shows text.
@@ -615,6 +650,9 @@ ESP-IDF 4.4.8 with Arduino-ESP32 2.0.17 and FabGL as components:
   next time it is booted.
 - WiFi transfer uses 2.4 GHz networks (the ESP32 has no 5 GHz radio).
 - ESPectrum 1.0 and earlier cannot run with this partition layout.
+- Bluetooth pads need a board with PSRAM and only work in the menu, not in the WiFi mode. A pad
+  paired with the loader is not paired with the emulators: ESPectrum 1.5 keeps its own pairings, and
+  a pad that remembers one key for the board may have to be paired again when changing between them.
 - The second PS/2 port (GPIO 26/27) is only used on boards where those pins are free: not on ESPectrum
   (membrane) or ESPectrum+ (MCP23017), where keyboard or ESPjoy go on the first port.
 
@@ -628,8 +666,14 @@ Software built into the firmware:
 | [ESP-IDF](https://github.com/espressif/esp-idf) 4.4.8 | framework; `bootloader_components/main` is based on its bootloader | Apache 2.0 |
 | [FabGL](https://github.com/fdivitto/FabGL) (commit 484eeac) | VGA output, fonts, PS/2 keyboard; patched by `patches/*.patch` | GPL v3 |
 | [Arduino-ESP32](https://github.com/espressif/arduino-esp32) 2.0.17 | needed by FabGL | LGPL 2.1 |
+| [Bluepad32](https://github.com/ricardoquesada/bluepad32) 4.2.0 | Bluetooth pads; patched by `patches/bluepad32-*.patch` | Apache 2.0 |
+| [BTstack](https://github.com/bluekitchen/btstack) (the one Bluepad32 4.2.0 brings) | Bluetooth host; patched by `patches/btstack-*.patch` | BlueKitchen license: free for personal, non-commercial use |
 | mbedTLS, lwIP, FatFs, wpa_supplicant, mDNS, esp_http_server (in ESP-IDF) | TLS support, network stack, card file system, WiFi, `.local` name, web server | Apache 2.0, BSD 3-clause, FatFs (BSD style), BSD, Apache 2.0, Apache 2.0 |
 | tinfl / miniz (in the ESP32 ROM; for the PC tests, the copy in ESP-IDF's esptool) | inflate of zip entries | MIT |
+
+BTstack may only be redistributed for personal benefit and not for any commercial purpose (its
+[license](https://github.com/bluekitchen/btstack/blob/master/LICENSE)); that applies to the binaries
+of this project too, on top of the GPL. ESPectrum ships it the same way.
 
 Code written after other projects:
 

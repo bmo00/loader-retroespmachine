@@ -1,0 +1,81 @@
+diff -ruN a/btstack_port_esp32.c b/btstack_port_esp32.c
+--- a/btstack_port_esp32.c
++++ b/btstack_port_esp32.c
+@@ -59,6 +59,7 @@
+ #include "classic/btstack_link_key_db_tlv.h"
+ #include "hci.h"
+ #include "hci_dump.h"
++#include "esp_heap_caps.h"
+ #include "esp_bt.h"
+ #include "btstack_debug.h"
+ #include "btstack_audio.h"
+@@ -95,15 +96,17 @@
+ 
+ // ring buffer for incoming HCI packets. Each packet has 2 byte len tag + H4 packet type + packet itself
+ #define MAX_NR_HOST_EVENT_PACKETS 4
+-static uint8_t hci_ringbuffer_storage[HCI_HOST_ACL_PACKET_NUM   * (2 + 1 + HCI_ACL_HEADER_SIZE + HCI_HOST_ACL_PACKET_LEN) +
+-                                      HCI_HOST_SCO_PACKET_NUM   * (2 + 1 + HCI_SCO_HEADER_SIZE + HCI_HOST_SCO_PACKET_LEN) +
+-                                      MAX_NR_HOST_EVENT_PACKETS * (2 + 1 + HCI_EVENT_BUFFER_SIZE)];
++// the buffers are taken when the transport starts: no memory is held while Bluetooth is off
++#define HCI_RINGBUFFER_SIZE (HCI_HOST_ACL_PACKET_NUM   * (2 + 1 + HCI_ACL_HEADER_SIZE + HCI_HOST_ACL_PACKET_LEN) + \
++                             HCI_HOST_SCO_PACKET_NUM   * (2 + 1 + HCI_SCO_HEADER_SIZE + HCI_HOST_SCO_PACKET_LEN) + \
++                             MAX_NR_HOST_EVENT_PACKETS * (2 + 1 + HCI_EVENT_BUFFER_SIZE))
++static uint8_t * hci_ringbuffer_storage;
+ 
+ static btstack_ring_buffer_t hci_ringbuffer;
+ 
+ // incoming packet buffer
+-static uint8_t hci_packet_with_pre_buffer[HCI_INCOMING_PRE_BUFFER_SIZE + HCI_INCOMING_PACKET_BUFFER_SIZE]; // packet type + max(acl header + acl payload, event header + event data)
+-static uint8_t * hci_receive_buffer = &hci_packet_with_pre_buffer[HCI_INCOMING_PRE_BUFFER_SIZE];
++static uint8_t * hci_packet_with_pre_buffer; // packet type + max(acl header + acl payload, event header + event data)
++static uint8_t * hci_receive_buffer;
+ 
+ static SemaphoreHandle_t ring_buffer_mutex;
+ 
+@@ -226,7 +229,11 @@
+     log_info("transport_open: using synchronous VHCI");
+ #endif
+ 
+-    btstack_ring_buffer_init(&hci_ringbuffer, hci_ringbuffer_storage, sizeof(hci_ringbuffer_storage));
++    if (!hci_ringbuffer_storage) hci_ringbuffer_storage = heap_caps_malloc_prefer(HCI_RINGBUFFER_SIZE, 2, MALLOC_CAP_SPIRAM, MALLOC_CAP_DEFAULT);
++    if (!hci_packet_with_pre_buffer) hci_packet_with_pre_buffer = malloc(HCI_INCOMING_PRE_BUFFER_SIZE + HCI_INCOMING_PACKET_BUFFER_SIZE);
++    btstack_assert(hci_ringbuffer_storage && hci_packet_with_pre_buffer);
++    hci_receive_buffer = &hci_packet_with_pre_buffer[HCI_INCOMING_PRE_BUFFER_SIZE];
++    btstack_ring_buffer_init(&hci_ringbuffer, hci_ringbuffer_storage, HCI_RINGBUFFER_SIZE);
+ 
+     // http://esp-idf.readthedocs.io/en/latest/api-reference/bluetooth/controller_vhci.html (2017104)
+     // - "esp_bt_controller_init: ... This function should be called only once, before any other BT functions are called."
+diff -ruN a/btstack_tlv_esp32.c b/btstack_tlv_esp32.c
+--- a/btstack_tlv_esp32.c
++++ b/btstack_tlv_esp32.c
+@@ -42,6 +42,9 @@
+ #include <inttypes.h>
+ #include <string.h>
+ 
++// the loader keeps the pairings in a partition of its own: the default one belongs to the emulator
++#define BTSTACK_NVS_PARTITION "ldrnvs"
++
+ static nvs_handle the_nvs_handle;
+ static int nvs_active;
+ 
+@@ -141,16 +144,14 @@
+  */
+ const btstack_tlv_t * btstack_tlv_esp32_get_instance(void){
+ 	// Initialize NVS
+-    esp_err_t err = nvs_flash_init();
++    esp_err_t err = nvs_flash_init_partition(BTSTACK_NVS_PARTITION);
+     if (err == ESP_ERR_NVS_NO_FREE_PAGES || err == ESP_ERR_NVS_NEW_VERSION_FOUND) {
+ 	    log_info("Error (0x%04x) init flash", err);
+         // NVS partition was truncated and needs to be erased
+-        // Retry nvs_flash_init
+-        ESP_ERROR_CHECK(nvs_flash_erase());
+-        err = nvs_flash_init();
++        nvs_flash_erase_partition(BTSTACK_NVS_PARTITION);
++        err = nvs_flash_init_partition(BTSTACK_NVS_PARTITION);
+     }
+-    ESP_ERROR_CHECK( err );
+-    err = nvs_open("BTstack", NVS_READWRITE, &the_nvs_handle);
++    if (err == ESP_OK) err = nvs_open_from_partition(BTSTACK_NVS_PARTITION, "BTstack", NVS_READWRITE, &the_nvs_handle);
+     if (err == ESP_OK) {
+ 		nvs_active = 1;
+     } else {
