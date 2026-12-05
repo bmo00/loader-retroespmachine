@@ -1,4 +1,6 @@
 #include "swap.h"
+#include <new>
+#include <memory>
 #include "input.h"
 #include <string.h>
 #include <sys/stat.h>
@@ -31,7 +33,6 @@ struct State {
 };
 struct Info { uint32_t srcSize, srcMtime; };
 
-static uint8_t buf[BLK];
 
 static const Failure NO_FAILURE = { S_COUNT, "" };
 
@@ -333,10 +334,13 @@ static Failure restoreNvs(std::string const & path, Sum const & sum, SwapUi & ui
   if (r == SYNC_SOURCE_ERROR) return fail(S_ERR_NVS, path);
   if (r != SYNC_OK) return fail(S_ERR_NVS, std::string("write"));
   if (path.empty()) return NO_FAILURE;
+  // the settings as written, read back (a block of memory only while it is read)
+  std::unique_ptr<uint8_t[]> buf(new (std::nothrow) uint8_t[BLK]);
+  if (!buf) return fail(S_ERR_NVS, std::string("memory"));
   uint32_t crc = 0;
   for (uint32_t i = 0; i < p->size; i += BLK) {
-    if (esp_partition_read(p, i, buf, BLK) != ESP_OK) return fail(S_ERR_NVS, std::string("read"));
-    crc = crc32Update(crc, buf, BLK);
+    if (esp_partition_read(p, i, buf.get(), BLK) != ESP_OK) return fail(S_ERR_NVS, std::string("read"));
+    crc = crc32Update(crc, buf.get(), BLK);
   }
   return crc == sum.crc ? NO_FAILURE : fail(S_ERR_NVS, std::string("CRC"));
 }

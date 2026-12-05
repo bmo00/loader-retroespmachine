@@ -1,10 +1,15 @@
 #include "store.h"
+#include <new>
 #include <stdio.h>
 #include <string.h>
 #include <sys/stat.h>
 
 #define BLOCK 4096
-static uint8_t block[BLOCK];
+// the block of a copy, only while it is read or written: its memory is free the rest of the time
+struct Block {
+  uint8_t * data = new (std::nothrow) uint8_t[BLOCK];
+  ~Block() { delete[] data; }
+};
 
 static bool readSum(std::string const & path, Sum & sum);
 
@@ -33,7 +38,9 @@ uint32_t crc32Update(uint32_t crc, const void * data, size_t len) {
 static bool exists(std::string const & path) { struct stat st; return stat(path.c_str(), &st) == 0; }
 
 static bool sumFile(std::string const & path, Sum & sum, Progress const * progress, uint32_t expected, int from = 70) {
-  FILE * f = fopen(path.c_str(), "rb");
+  Block b;
+  uint8_t * block = b.data;
+  FILE * f = block ? fopen(path.c_str(), "rb") : nullptr;
   if (!f) return false;
   sum.size = 0; sum.crc = 0;
   size_t r; int shown = -1;
@@ -92,6 +99,9 @@ SaveResult storeSave(std::string const & path, uint32_t size, Reader const & rea
                      bool keepPrevious, Progress const & progress) {
   std::string tmp = path + ".tmp", prev = path + ".prev";
   int shown = -1;
+  Block b;
+  uint8_t * block = b.data;
+  if (!block) return SAVE_SOURCE_ERROR;
 
   // reading the source is cheap compared with writing the card: skip copies that did not change
   Sum wanted = { size, 0 };

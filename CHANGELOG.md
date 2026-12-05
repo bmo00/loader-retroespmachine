@@ -2,6 +2,10 @@
 
 ## [1.3.2] - unreleased
 
+### Changed
+- 16 KB more free memory in the loader: the buffers of fingerprints, saved copies and the settings
+  check are only reserved while they are used (static RAM from 29.7 to 13.3 KB).
+
 ### Internal
 - The log says every 5 seconds, when it changed, how many keys each PS/2 port delivered and how many
   came from a joystick: to find why a joystick adapter does not reach the menu on some boards.

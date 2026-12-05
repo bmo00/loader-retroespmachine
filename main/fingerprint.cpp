@@ -1,4 +1,5 @@
 #include "fingerprint.h"
+#include <new>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -100,9 +101,14 @@ bool FingerprintWorker::idle(std::vector<Emulator> const & list) const {
   return true;
 }
 
+// texts looked for may span two pieces: the end of a piece stays before the next one
+static const size_t TAIL = 32, PIECE = 4096;
+
 void FingerprintWorker::stop() {
   file.close();
   current = nullptr;
+  delete[] buffer;
+  buffer = nullptr;
 }
 
 Version const * FingerprintWorker::step(std::vector<Emulator> const & list, Version const * preferred, size_t budget) {
@@ -117,7 +123,11 @@ Version const * FingerprintWorker::step(std::vector<Emulator> const & list, Vers
     offset = 0;
     found = 0;
     tailLength = 0;
+    buffer = new (std::nothrow) uint8_t[TAIL + PIECE];
+    if (!buffer) { current = nullptr; return nullptr; }  // no memory now: tried again in a later step
     if (!file.open(current->path, current->entry)) {
+      delete[] buffer;
+      buffer = nullptr;
       current->check = CHECK_UNKNOWN;
       current->features = 0;
       current = nullptr;
@@ -125,17 +135,15 @@ Version const * FingerprintWorker::step(std::vector<Emulator> const & list, Vers
     }
   }
   // the digest is of the .bin, also when it is inside a zip
-  static uint8_t chunk[4096];
   size_t done = 0;
   bool error = false;
   while (done < budget && offset < file.size()) {
-    uint32_t n = file.size() - offset < sizeof(chunk) ? file.size() - offset : sizeof(chunk);
-    if (!file.read(offset, chunk, n)) { error = true; break; }
-    sha.update(chunk, n);
+    uint32_t n = file.size() - offset < PIECE ? file.size() - offset : PIECE;
+    uint8_t * piece = buffer + tailLength;  // read right after the end of the previous piece
+    if (!file.read(offset, piece, n)) { error = true; break; }
+    sha.update(piece, n);
     // the texts, also when one is split between two pieces
-    static uint8_t joined[sizeof(chunk) + sizeof(tail)];
-    memcpy(joined, tail, tailLength);
-    memcpy(joined + tailLength, chunk, n);
+    uint8_t * joined = buffer;
     size_t total = tailLength + n;
     for (auto const & m : MARKS) {
       size_t len = strlen(m.text);
@@ -143,8 +151,8 @@ Version const * FingerprintWorker::step(std::vector<Emulator> const & list, Vers
       for (size_t i = 0; i + len <= total; ++i)
         if (joined[i] == (uint8_t) m.text[0] && memcmp(joined + i, m.text, len) == 0) { found |= m.feature; break; }
     }
-    tailLength = total < sizeof(tail) ? total : sizeof(tail);
-    memcpy(tail, joined + total - tailLength, tailLength);
+    tailLength = total < TAIL ? total : TAIL;
+    memmove(buffer, joined + total - tailLength, tailLength);
     offset += n;
     done += n;
   }

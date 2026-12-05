@@ -28,6 +28,10 @@ void loadFingerprints(std::vector<Emulator> & list);
 // Computes pending digests a piece at a time: the preferred version first, then the rest.
 class FingerprintWorker {
 public:
+  FingerprintWorker() = default;
+  FingerprintWorker(FingerprintWorker const &) = delete;
+  FingerprintWorker & operator=(FingerprintWorker const &) = delete;
+  ~FingerprintWorker() { stop(); }
   // Works for about 'budget' bytes. Returns the version finished in this step, or nullptr.
   Version const * step(std::vector<Emulator> const & list, Version const * preferred, size_t budget = 32768);
   bool idle(std::vector<Emulator> const & list) const;  // nothing left to do
@@ -38,6 +42,6 @@ private:
   uint32_t offset = 0;
   Sha256 sha;
   int found = 0;           // FEATURE_* seen so far
-  uint8_t tail[32];        // end of the previous piece, for texts across two pieces
-  size_t tailLength = 0;
+  size_t tailLength = 0;   // end of the previous piece, kept at the start of the buffer
+  uint8_t * buffer = nullptr;  // only while a file is hashed: tail, then the piece read
 };
