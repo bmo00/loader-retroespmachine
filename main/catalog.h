@@ -22,12 +22,14 @@
 #define FIRMWARES_DIR LOADER_DIR "/firmwares"
 #define SETTINGS_DIR  LOADER_DIR "/settings"
 #define CACHE_DIR     LOADER_DIR "/cache"
-// network app and the loader itself, received over WiFi or copied from sd.zip
-#define NETWORK_BIN   LOADER_DIR "/network.bin"
-#define LOADER_BIN    LOADER_DIR "/loader.bin"
-#define NETWORK_START LOADER_DIR "/network.start"  // the loader starts the network app at once
-#define NETWORK_PROJECT "loader-network"           // project names in the app descriptions
-#define LOADER_PROJECT  "esp32-loader"
+// a new version of the loader, checked and left there by the WiFi mode (or copied by hand): the
+// menu installs it at its next start (swap.h, updateLoader)
+#define UPDATE_BIN    LOADER_DIR "/update.bin"
+#define NETWORK_START LOADER_DIR "/network.start"  // go to the WiFi mode once the update is installed
+#define LOADER_PROJECT  "esp32-loader"             // project name in the app description
+// first version with one app for the menu and the WiFi mode in a 1856 KB partition: older ones are
+// for another partition table and are never installed
+#define LOADER_MIN_VERSION "1.4.0"
 
 // kind of release, from the version text: "alpha", "beta", "pr"/"pre" (prerelease), "rc"
 // (release candidate); nothing of that is a stable release. The order is the sort order.

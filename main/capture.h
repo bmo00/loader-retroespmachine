@@ -6,6 +6,6 @@
 #include "fabgl.h"
 
 void captureBegin(fabgl::VGAController * vga);  // Screen::begin calls it
-// around the card access, for the network app (it shares the card with its web server)
+// around the card access, for the WiFi mode (it shares the card with its web server)
 void captureLock(std::function<void()> lock, std::function<void()> unlock);
 void captureRequest();  // from any task; one at a time

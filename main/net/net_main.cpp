@@ -1,7 +1,7 @@
-// Network app of the loader: firmware files over WiFi, without taking the card out.
-// It runs from the esp1 partition: the loader (W key) installs it from /.loader/network.bin and
-// starts it; ESC, F12 or CTRL+ALT+DEL go back to the loader, which also points otadata back
-// to the emulator. It never touches the NVS partition, which holds the emulator settings.
+// WiFi mode of the loader: firmware files over WiFi, without taking the card out, and versions
+// from GitHub. The same app as the menu, which starts it with the W key through a restart (restart.h),
+// so it has all the memory; ESC, F12 or CTRL+ALT+DEL restart into the menu. It never touches the NVS
+// partition, which holds the emulator settings.
 #include <stdio.h>
 #include "esp_ota_ops.h"
 #include "esp_random.h"
@@ -133,7 +133,7 @@ static void versionsScreen() {
       shown = now;
       ui.transfer(done, total, (int)(now - start));
     }, err);
-    if (got == GET_NETWORK_SAVED) backToMenu();  // the loader installs it and starts it again
+    if (got == GET_UPDATE_SAVED) backToMenu();  // the menu installs it and comes back here
     if (got == GET_FAILED) {
       ui.message(format(NSTRINGS[N_GET_FAILED][ui.lang], (o.asset + " (" + err + ")").c_str()), RED);
       vTaskDelay(pdMS_TO_TICKS(3000));
@@ -143,7 +143,7 @@ static void versionsScreen() {
 
 [[noreturn]] static void backToMenu() {
   ui.message(N_BACK);
-  LOG("network app: back to the menu");
+  LOG("WiFi mode: back to the menu");
   webStop();  // waits for a transfer in progress
   // nothing may write the log while the card is unmounted: WiFi events would, from their own task
   logToCard(false);
@@ -155,7 +155,7 @@ static void versionsScreen() {
   restartToMenu();
 }
 
-extern "C" void app_main() {
+void networkMain() {
   BoardInfo board = detectBoard();  // before PS/2: it uses GPIO 26 and 27 for a moment
   inputBegin(PS2, board);  // keyboard and joysticks (ESPjoy)
   if (board.zxKeyboard || board.mcpKeyboard) zxStart(PS2.keyboard(), board.zxKeyboard ? ZX_SHIFT_REGISTER : ZX_MCP23017);
@@ -164,7 +164,7 @@ extern "C" void app_main() {
   logToCard(config.log);
   if (config.ps2Port2) inputStartPort1();  // second PS/2 port, unless ps2_port2=off
   // reset reason (esp_system.h): 1 power on, 3 software, 4 panic, 5-7 watchdogs, 9 brownout
-  LOG("network app %s, %u bytes free, reset reason %d", esp_ota_get_app_description()->version,
+  LOG("WiFi mode %s, %u bytes free, reset reason %d", esp_ota_get_app_description()->version,
       (unsigned) esp_get_free_heap_size(), (int) esp_reset_reason());
   board.sdMiso = sdMisoPin();
   classifyBoard(board);
@@ -187,14 +187,9 @@ extern "C" void app_main() {
   PS2.keyboard()->setLayout(KEYBOARDS[keyboard].layout);
   for (auto e : EMULATOR_KEYS) removePartial(e);  // left by an interrupted transfer
   remove(LOADER_DIR "/update" UPLOAD_SUFFIX);
-  // an update of the loader was cut short and a reset brought this app up: write it again
-  if (loaderVersion().empty()) {
-    ui.message(N_REPAIRING, YELLOW);
-    LOG("loader repair: %s", repairLoader([](int pc) { ui.progress(pc); }) ? "done" : "not possible");
-  }
 
   if (!wifiBegin(config.hostname) || !webStart(config.lang, CARD_KHZ)) {
-    LOG("network app: wifi or web server failed, %u bytes free", (unsigned) esp_get_free_heap_size());
+    LOG("WiFi mode: wifi or web server failed, %u bytes free", (unsigned) esp_get_free_heap_size());
     ui.message(N_NO_MEMORY, RED);
     waitKey();
     backToMenu();
@@ -202,7 +197,7 @@ extern "C" void app_main() {
   if (config.wifiAccessPoint) startAccessPoint();
   else if (!config.wifiSsid.empty()) wifiJoin(config.wifiSsid, config.wifiPassword);
   else chooseNetwork();
-  LOG("network app ready, %u bytes free", (unsigned) esp_get_free_heap_size());
+  LOG("WiFi mode ready, %u bytes free", (unsigned) esp_get_free_heap_size());
 
   bool full = true;
   uint32_t serial = ~0u;

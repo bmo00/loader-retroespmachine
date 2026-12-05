@@ -1,4 +1,4 @@
-// Joysticks (game pads) on the screens of the loader and the network app. Plain C++, tested on the PC.
+// Joysticks (game pads) on the screens of the menu and the WiFi mode. Plain C++, tested on the PC.
 // Every source reports the buttons of pad 1 or 2: today a DB9 to PS/2 adapter (ESPjoy) on a PS/2
 // port (input.h), later Bluetooth pads. The screens get the keys they already know (padKey), so a
 // new source needs no change in them.

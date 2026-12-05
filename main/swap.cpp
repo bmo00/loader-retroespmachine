@@ -14,6 +14,7 @@
 #include "nvs.h"
 #include "nvs_flash.h"
 #include "video.h"
+#include "versions.h"
 #include "restart.h"
 #include "fabgl.h"
 #include "zxkeyboard.h"
@@ -50,7 +51,6 @@ static const esp_partition_t * part(esp_partition_type_t t, esp_partition_subtyp
 static const esp_partition_t * nvsPart()   { return part(ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_DATA_NVS, "nvs"); }
 static const esp_partition_t * statePart() { return part(ESP_PARTITION_TYPE_DATA, (esp_partition_subtype_t)0x40, "ldrstate"); }
 static const esp_partition_t * slot0()     { return part(ESP_PARTITION_TYPE_APP, ESP_PARTITION_SUBTYPE_APP_OTA_0, nullptr); }
-static const esp_partition_t * slot1()     { return part(ESP_PARTITION_TYPE_APP, ESP_PARTITION_SUBTYPE_APP_OTA_1, nullptr); }
 
 static bool readState(State & s) {
   if (esp_partition_read(statePart(), 0, &s, sizeof(s)) != ESP_OK || s.magic != MAGIC) return false;
@@ -547,71 +547,89 @@ Failure launch(Version const & version, SwapUi & ui, int videoMode, bool joystic
   return NO_FAILURE;
 }
 
-// The network app (network/) lives in esp1, which is also where an emulator writes its own updates.
-// While the network app runs, otadata points to it.
+// ---- a new version of the loader, through the emulator slot (swap.h)
 
-static bool isNetworkApp(const esp_partition_t * p, esp_app_desc_t & d) {
-  return esp_ota_get_partition_description(p, &d) == ESP_OK && strcmp(d.project_name, NETWORK_PROJECT) == 0;
-}
-
-void repairBoot() {
-  const esp_partition_t * boot = esp_ota_get_boot_partition();
-  esp_app_desc_t d;
-  if (!boot || boot->subtype != ESP_PARTITION_SUBTYPE_APP_OTA_1 || !isNetworkApp(boot, d)) return;
-  esp_err_t e = esp_ota_set_boot_partition(slot0());
-  // no valid emulator: the loader is the boot partition, as after flashing it from USB
-  if (e != ESP_OK) e = esp_ota_set_boot_partition(part(ESP_PARTITION_TYPE_APP, ESP_PARTITION_SUBTYPE_APP_FACTORY, nullptr));
-  LOG("boot partition back from the network app: %s", errName(e).c_str());
-}
+static const esp_partition_t * loaderPart() { return part(ESP_PARTITION_TYPE_APP, ESP_PARTITION_SUBTYPE_APP_FACTORY, nullptr); }
 
 static bool sameBuild(esp_app_desc_t const & a, esp_app_desc_t const & b) {
   return strcmp(a.version, b.version) == 0 && memcmp(a.app_elf_sha256, b.app_elf_sha256, 32) == 0;
 }
 
-Failure startNetwork(SwapUi & ui) {
-  ui.step(S_NET_START);
-  const esp_partition_t * p = slot1();
-  esp_app_desc_t installed, file;
-  bool have = isNetworkApp(p, installed);
-  // the description of an app follows its image header and first segment header
-  uint32_t start = 0, len = 0;
-  bool onCard = false;
-  {
-    BinFile f;
-    onCard = f.open(NETWORK_BIN) && f.read(32, &file, sizeof(file)) && file.magic_word == ESP_APP_DESC_MAGIC_WORD &&
-             strcmp(file.project_name, NETWORK_PROJECT) == 0;
-  }
-  if (onCard) {
-    Failure f = inspect(NETWORK_BIN, "", start, len, p);
-    if (failed(f)) return f;
-  }
-  LOG("network app: installed %s, on the card %s", have ? installed.version : "none", onCard ? file.version : "none");
-  if (!have && !onCard) return fail(S_ERR_NETWORK, std::string(NETWORK_BIN).substr(sizeof(SD_ROOT) - 1));
-  bool install = !have || (onCard && !sameBuild(installed, file));
-
-  // an emulator that updated itself runs from esp1: its settings and image are saved first, and it
-  // is no longer the loaded one, so booting it again flashes the saved image into esp0
-  State s;
-  const esp_partition_t * boot = esp_ota_get_boot_partition();
-  if (install && boot && boot->subtype == ESP_PARTITION_SUBTYPE_APP_OTA_1 && readLoaded(s)) {
-    Failure f = saveCurrent(s, ui);
-    if (failed(f)) return f;
-    esp_err_t e = esp_partition_erase_range(statePart(), 0, BLK);
-    if (e != ESP_OK) return fail(S_ERR_FLASH, e);
-    LOG("%s ran from esp1: saved, no longer loaded", s.name);
-  }
-
-  esp_err_t e = ESP_FAIL;
-  if (!install) e = esp_ota_set_boot_partition(p);  // checks the image
-  if (e != ESP_OK && onCard) {
-    LOG("installing the network app %s, %u KB", file.version, (unsigned)(len / 1024));
-    ui.step(S_NET_INSTALL, have ? std::string(installed.version) + " > " + file.version : std::string(file.version));
-    Failure f = flashApp(NETWORK_BIN, "", start, len, ui, p);
-    if (failed(f)) return f;
-    e = esp_ota_set_boot_partition(p);
-  }
+// step 2: this is the new version, running from esp0, where the version before left it
+static Failure installFromSlot(SwapUi & ui) {
+  const esp_partition_t * from = slot0(), * to = loaderPart();
+  esp_image_metadata_t meta;
+  esp_partition_pos_t pos = { from->address, from->size };
+  if (!to || esp_image_verify(ESP_IMAGE_VERIFY_SILENT, &pos, &meta) != ESP_OK || meta.image_len > to->size)
+    return fail(S_ERR_IMAGE, std::string("esp0"));
+  const char * version = esp_ota_get_app_description()->version;
+  LOG("update: copying %s from esp0 to the loader partition, %u KB", version, (unsigned)(meta.image_len / 1024));
+  ui.step(S_UPD_INSTALL, std::string("v") + version);
+  int64_t t = nowMs();
+  Reader source = [from](uint32_t o, uint8_t * d, uint32_t n) { return esp_partition_read(from, o, d, n) == ESP_OK; };
+  SyncStats stats;
+  SyncResult r = flashSync(flashOf(to), meta.image_len, source, progressOf(ui), stats);
+  logSync("loader", stats, t);
+  if (r != SYNC_OK) return fail(S_ERR_FLASH, std::string("loader"));
+  // checks the copy and clears otadata: the loader partition boots, no emulator is selected
+  esp_err_t e = esp_ota_set_boot_partition(to);
   if (e != ESP_OK) return fail(S_ERR_VERIFY, e);
-  LOG("starting the network app");
-  ui.step(S_NET_START, std::string("v") + (install ? file.version : installed.version));
+  esp_partition_erase_range(from, 0, BLK);  // esp0 holds no app again: nothing is loaded
+  remove(UPDATE_BIN);
+  bool network = remove(NETWORK_START) == 0;
+  LOG("update: %s installed, restarting%s", version, network ? " to the WiFi mode" : "");
+  if (network) restartToNetwork();
+  restartToMenu();
+}
+
+Failure updateLoader(SwapUi & ui) {
+  const esp_partition_t * running = esp_ota_get_running_partition();
+  if (running && running->subtype == ESP_PARTITION_SUBTYPE_APP_OTA_0) return installFromSlot(ui);
+
+  // step 1. The description of an app follows its image header and first segment header
+  esp_app_desc_t file;
+  struct stat st;
+  bool there = stat(UPDATE_BIN, &st) == 0, app = false;
+  if (there) {
+    BinFile f;
+    app = f.open(UPDATE_BIN) && f.read(32, &file, sizeof(file)) && file.magic_word == ESP_APP_DESC_MAGIC_WORD;
+  }
+  // the WiFi mode waits for the board to come back, also when there was nothing to install
+  auto nothing = [](Failure const & f) {
+    remove(UPDATE_BIN);
+    if (remove(NETWORK_START) == 0 && !failed(f)) restartToNetwork();
+    return f;
+  };
+  if (!there) return nothing(NO_FAILURE);
+  const esp_app_desc_t * mine = esp_ota_get_app_description();
+  // only loaders for this partition table (LOADER_MIN_VERSION on): others would not find their parts
+  if (!app || strcmp(file.project_name, LOADER_PROJECT) != 0 ||
+      parseVersion(file.version).release < parseVersion(LOADER_MIN_VERSION).release)
+    return nothing(fail(S_ERR_UPDATE, app ? std::string(file.version) : std::string("update.bin")));
+  if (sameBuild(*mine, file)) {
+    LOG("update: %s is the version running already", file.version);
+    return nothing(NO_FAILURE);
+  }
+  uint32_t start = 0, len = 0;
+  Failure f = inspect(UPDATE_BIN, "", start, len, loaderPart());  // fits the loader partition, and so esp0
+  if (failed(f)) return nothing(f);
+  LOG("update: %s > %s, %u KB, through esp0", mine->version, file.version, (unsigned)(len / 1024));
+  ui.step(S_UPD_INSTALL, std::string(mine->version) + " > " + file.version);
+  // the emulator loaded gives its place: its settings are saved first, and it is flashed again when
+  // it is booted
+  State s;
+  if (readLoaded(s)) {
+    f = saveCurrent(s, ui);
+    if (failed(f)) return nothing(f);
+    esp_err_t e = esp_partition_erase_range(statePart(), 0, BLK);
+    if (e != ESP_OK) return nothing(fail(S_ERR_FLASH, e));
+    LOG("update: %s saved, no longer loaded", s.name);
+    ui.step(S_UPD_INSTALL, std::string(mine->version) + " > " + file.version);
+  }
+  f = flashApp(UPDATE_BIN, "", start, len, ui, slot0());
+  if (failed(f)) return nothing(f);
+  esp_err_t e = esp_ota_set_boot_partition(slot0());  // checks the image
+  if (e != ESP_OK) return nothing(fail(S_ERR_VERIFY, e));
+  LOG("update: starting %s from esp0", file.version);
   startFirmware();
 }

@@ -1,11 +1,8 @@
 {
-  "_comment": "Limits checked by tools/check_sizes.py in CI. The static RAM of the network app is what HTTPS shares with the 64 colour screen: keep it low. Raise a limit only on purpose.",
+  "_comment": "Limits checked by tools/check_sizes.py in CI. One app holds the menu and the WiFi mode: its static RAM is what HTTPS shares with the 64 colour screen (keep it low), and its IRAM has to leave room for the Bluetooth controller (docs/bluetooth-plan.md). Raise a limit only on purpose.",
   "loader": {
-    "bin": 420000,
-    "dram": 16000
-  },
-  "network": {
-    "bin": 1030000,
-    "dram": 38500
+    "bin": 1100000,
+    "dram": 41000,
+    "iram": 106000
   }
 }

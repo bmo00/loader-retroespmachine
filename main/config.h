@@ -25,7 +25,7 @@ struct Config {
   std::string defaultBoot;       // fixed auto boot, empty for the loaded firmware
   int centerX = 0, centerY = 0;  // picture position in CRT mode, -16 to 16
   int sdKHz = 19000;             // SD card clock; 19000 is what ESPectrum uses on this board
-  // WiFi transfer (network app)
+  // WiFi transfer (WiFi mode)
   std::string wifiSsid, wifiPassword;
   bool wifiAccessPoint = false;  // own network instead of joining one
   std::string apPassword;        // of the own network; generated the first time it is used
@@ -35,7 +35,7 @@ struct Config {
   // GitHub repositories of the emulators (espectrum, cpcesp, mspx); empty: none
   std::string emulatorRepo[3] = { "EremusOne/ESPectrum", "EremusOne/CPCESP_alpha", "" };
   bool updatePrereleases = false;  // update_channel=prerelease: also offer prereleases
-  int updateCheck = 1;             // 0 off, 1 manual (U key, button), 2 when the network app starts
+  int updateCheck = 1;             // 0 off, 1 manual (U key, button), 2 when the WiFi mode starts
 
   void load();                   // creates the file if it does not exist
   bool save() const;             // keeps the comments written by the user

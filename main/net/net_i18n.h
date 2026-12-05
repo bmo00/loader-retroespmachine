@@ -1,4 +1,4 @@
-// Strings of the network app (UTF-8), in the order of Lang (main/i18n.h).
+// Strings of the WiFi mode (UTF-8), in the order of Lang (main/i18n.h).
 #pragma once
 #include "i18n.h"
 
@@ -7,7 +7,7 @@ enum NStr {
   N_HELP, N_NETWORKS, N_SCANNING, N_NONE_FOUND, N_HIDDEN, N_ACCESS_POINT, N_LIST_HELP, N_NAME_PROMPT,
   N_PASS_PROMPT, N_INPUT_HELP, N_LAYOUT, N_RECEIVING, N_RECEIVED, N_DELETED, N_RENAMED, N_SENT, N_REJECTED,
   N_ERR_SAVE, N_NO_NETWORK, N_BACK, N_NO_MEMORY,
-  N_UPDATING, N_LOADER_UPDATED, N_LOADER_FAILED, N_NETWORK_RECEIVED, N_REPAIRING, N_SENDING, N_REWRITING, N_RECEIVING_LOADER, N_RECEIVING_NETWORK, N_DOWNLOADING,
+  N_UPDATING, N_LOADER_UPDATED, N_LOADER_FAILED, N_SENDING, N_REWRITING, N_RECEIVING_LOADER, N_DOWNLOADING,
   N_VERSIONS, N_SEARCHING, N_FOUND_NEW, N_NONE_NEW, N_STATE_NEW, N_STATE_ON_CARD, N_STATE_INSTALLED, N_STATE_OLDER,
   N_VERSIONS_HELP, N_GET_FAILED, N_NO_INTERNET, N_VERSIONS_EMPTY,
   N_SCAN_CLOCK, N_SCAN_WAITING, N_SCAN_CONNECTING, N_SCAN_RECEIVING, N_SCAN_FOUND, N_SCAN_ERROR, N_SEARCHING_IN, N_COUNT
@@ -43,15 +43,12 @@ static const char * const NSTRINGS[N_COUNT][LANG_COUNT] = {
   { "No network chosen", "No hay ninguna red elegida", "Nenhuma rede escolhida", "Nessuna rete scelta", "Aucun réseau choisi" },
   { "Back to the menu...", "Volviendo al menú...", "A voltar ao menu...", "Ritorno al menu...", "Retour au menu..." },
   { "Not enough memory for WiFi", "No hay memoria para el WiFi", "Memória insuficiente para o WiFi", "Memoria insufficiente per il WiFi", "Mémoire insuffisante pour le WiFi" },
-  { "Updating the loader %s, do not switch off", "Actualizando el loader %s, no apagues", "A atualizar o loader %s, não desligue", "Aggiornamento loader %s, non spegnere", "Mise à jour du loader %s, ne pas éteindre" },
-  { "Loader updated to %s", "Loader actualizado a %s", "Loader atualizado para %s", "Loader aggiornato a %s", "Loader mis à jour : %s" },
+  { "Checking the loader %s...", "Comprobando el loader %s...", "A verificar o loader %s...", "Verifica del loader %s...", "Vérification du loader %s..." },
+  { "Loader %s received: restarting to install it", "Loader %s recibido: reiniciando para instalarlo", "Loader %s recebido: a reiniciar para o instalar", "Loader %s ricevuto: riavvio per installarlo", "Loader %s reçu : redémarrage pour l'installer" },
   { "Loader %s NOT installed", "Loader %s NO instalado", "Loader %s NÃO instalado", "Loader %s NON installato", "Loader %s NON installé" },
-  { "Network app %s received: restarting", "App de red %s recibida: reiniciando", "App de rede %s recebida: a reiniciar", "App di rete %s ricevuta: riavvio", "Appli réseau %s reçue : redémarrage" },
-  { "Repairing the loader, do not switch off", "Reparando el loader, no apagues", "A reparar o loader, não desligue", "Riparazione del loader, non spegnere", "Réparation du loader, ne pas éteindre" },
   { "Sending %s", "Enviando %s", "A enviar %s", "Invio di %s", "Envoi de %s" },
   { "Rewriting %s", "Reescribiendo %s", "A reescrever %s", "Riscrittura di %s", "Réécriture de %s" },
   { "Receiving the loader %s", "Recibiendo el loader %s", "A receber o loader %s", "Ricezione del loader %s", "Réception du loader %s" },
-  { "Receiving the network app %s", "Recibiendo la app de red %s", "A receber a app de rede %s", "Ricezione dell'app di rete %s", "Réception de l'appli réseau %s" },
   { "Downloading %s", "Descargando %s", "A descarregar %s", "Download di %s", "Téléchargement de %s" },
   { "Versions on GitHub", "Versiones en GitHub", "Versões no GitHub", "Versioni su GitHub", "Versions sur GitHub" },
   { "Looking for versions on GitHub...", "Buscando versiones en GitHub...", "A procurar versões no GitHub...", "Ricerca versioni su GitHub...", "Recherche de versions sur GitHub..." },

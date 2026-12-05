@@ -1,4 +1,4 @@
-// Drawing on the 320x240 layout shared by the loader and the network app.
+// Drawing on the 320x240 layout shared by the menu and the WiFi mode.
 // Both video modes show the same layout; the CRT ones centre it inside their overscan area.
 #pragma once
 #include <string>

@@ -52,7 +52,7 @@ void NetUi::message(std::string const & text, RGB888 color) {
   else wrapped(106, text, color);
 }
 
-static const char * const TARGET_TITLE[TARGET_COUNT] = { "Loader", "Network", "ESPectrum", "CPCESP", "MSPX" };
+static const char * const TARGET_TITLE[TARGET_COUNT] = { "Loader", "ESPectrum", "CPCESP", "MSPX" };
 
 // "640 KB", "1.6 MB"
 static std::string size(uint32_t n) {
@@ -78,7 +78,7 @@ std::string NetUi::versionsLine(ScanState state, int fresh) {
 }
 
 int NetUi::chooseOffer(ScanResult const & r, int sel) {
-  static const char * const TITLE[TARGET_COUNT] = { "Loader", "Network", "ESPectrum", "CPCESP", "MSPX" };
+  static const char * const * TITLE = TARGET_TITLE;
   static const NStr STATE[] = { N_STATE_NEW, N_STATE_ON_CARD, N_STATE_INSTALLED, N_STATE_OLDER };
   static const RGB888 STATE_COLOR[] = { GREEN, GREY, CYAN, GREY };
   int count = r.offers.size();

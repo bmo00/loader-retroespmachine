@@ -1,4 +1,4 @@
-// HTTPS with GitHub from the network app: clock from SNTP (needed to check certificates), the
+// HTTPS with GitHub from the WiFi mode: clock from SNTP (needed to check certificates), the
 // releases of a repository and downloads, read a piece at a time. The certificates of the main
 // authorities are built in (ESP-IDF bundle). Runs in a task of its own, created for each job: the
 // TLS handshake needs more stack than the web server task has.

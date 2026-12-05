@@ -1,14 +1,31 @@
 # Changelog
 
-## [1.3.2] - unreleased
+## [1.4.0] - unreleased
+
+**The partition table changes: boards with 1.3.1 or older need `loader-full` flashed once over USB.**
+The card stays as it is.
 
 ### Changed
-- 16 KB more free memory in the loader: the buffers of fingerprints, saved copies and the settings
-  check are only reserved while they are used (static RAM from 29.7 to 13.3 KB).
+- **One app** for the menu and the WiFi transfer, in a partition of 1856 KB (it was two apps, 512 and
+  1344 KB): W restarts it in its WiFi mode, with all the memory for WiFi, and leaving comes back to
+  the menu. No `network.bin` on the card any more, and nothing to install when W is pressed.
+- **Updates of the loader** are one file, `loader-<version>.bin`, from the web page or from GitHub.
+  The new version goes through the emulator slot (a running app cannot write over itself): the board
+  restarts twice and comes back to the WiFi mode in about a minute; a power cut in the middle is
+  recovered at the next start. The emulator loaded is flashed again when it is booted. The file can
+  also be copied to the card as `/.loader/update.bin`.
+- The emulators can no longer update themselves from their own menus (their second app slot is now
+  part of the loader): new images come from the card, the web page or GitHub.
+- 16 KB more free memory in the menu: the buffers of fingerprints, saved copies and the settings
+  check are only reserved while they are used.
+- FreeRTOS functions that are not called from interrupts live in flash (8 KB of IRAM free), as
+  ESPectrum does.
 
 ### Internal
 - The log says every 5 seconds, when it changed, how many keys each PS/2 port delivered and how many
   came from a joystick: to find why a joystick adapter does not reach the menu on some boards.
+- CI checks the IRAM used too, which has to leave room for the Bluetooth controller
+  (`docs/bluetooth-plan.md`).
 
 ## [1.3.1] - 2026-12-04
 

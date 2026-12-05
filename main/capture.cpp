@@ -16,7 +16,7 @@ static std::function<void()> lockCard, unlockCard;
 static std::atomic<bool> busy(false);
 static void captureTask(void *);
 
-// the task only exists while it works: its stack is memory the network app needs for HTTPS
+// the task only exists while it works: its stack is memory the WiFi mode needs for HTTPS
 void captureRequest() {
   if (!screen || busy.exchange(true)) return;
   if (xTaskCreatePinnedToCore(captureTask, "capture", 4096, nullptr, 2, nullptr, 0) != pdPASS) busy = false;

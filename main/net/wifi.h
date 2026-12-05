@@ -1,4 +1,4 @@
-// WiFi for the network app: join a network (visible or hidden) or start an own one.
+// WiFi for the WiFi mode: join a network (visible or hidden) or start an own one.
 // Nothing is stored in the NVS partition, which holds the settings of the emulator.
 #pragma once
 #include <string>

@@ -1,4 +1,4 @@
-// Versions from GitHub in the network app: looks through the repositories of loader.ini in a task
+// Versions from GitHub in the WiFi mode: looks through the repositories of loader.ini in a task
 // of its own (TLS needs its stack), keeps what it found, and gets one of them on request:
 // emulator files go to their folder, the loader and this app are installed (update.h). Only offers
 // from the last search can be downloaded, so the board never fetches an address given from outside.
@@ -39,7 +39,9 @@ struct ScanStep {
 };
 std::vector<ScanStep> updatesSteps();
 
-enum GetResult { GET_SAVED, GET_LOADER_INSTALLED, GET_NETWORK_SAVED, GET_FAILED };
+// GET_SAVED: an emulator file, in its folder; GET_UPDATE_SAVED: a new loader, left for the menu to
+// install after a restart
+enum GetResult { GET_SAVED, GET_UPDATE_SAVED, GET_FAILED };
 // downloads offer 'index' of the last search, checking its SHA-256, and saves or installs it.
 // Blocks (the work runs in the TLS task). progress: bytes so far and total; error: why it failed
 GetResult updatesGet(size_t index, std::function<void(uint32_t done, uint32_t total)> const & progress,

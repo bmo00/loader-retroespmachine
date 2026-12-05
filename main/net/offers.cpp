@@ -41,18 +41,13 @@ std::vector<Offer> offersOf(std::string const & repo, Target emulator, std::vect
       o.repo = repo; o.tag = r.tag; o.asset = a.name; o.sha256 = a.sha256;
       o.published = r.published; o.size = a.size; o.prerelease = r.prerelease;
       if (emulator == TARGET_LOADER) {
-        // loader-update-<version>.bin and network-<version>.bin
-        static const struct { const char * prefix; Target target; } KINDS[] = {
-          { "loader-update-", TARGET_LOADER }, { "network-", TARGET_NETWORK } };
-        bool found = false;
-        for (auto const & k : KINDS)
-          if (!found && strncmp(a.name.c_str(), k.prefix, strlen(k.prefix)) == 0 && endsWith(a.name, ".bin")) {
-            o.target = k.target;
-            o.version = a.name.substr(strlen(k.prefix), a.name.size() - strlen(k.prefix) - 4);
-            o.state = againstRunning(o.version, k.target == TARGET_LOADER ? have.loader : have.network);
-            found = true;
-          }
-        if (!found) continue;
+        // loader-<version>.bin: the version starts with a digit (not loader-full- or loader-update-)
+        static const char PREFIX[] = "loader-";
+        size_t n = sizeof(PREFIX) - 1;
+        if (strncmp(a.name.c_str(), PREFIX, n) != 0 || !endsWith(a.name, ".bin") || !isdigit((unsigned char) a.name[n])) continue;
+        o.target = TARGET_LOADER;
+        o.version = a.name.substr(n, a.name.size() - n - 4);
+        o.state = againstRunning(o.version, have.loader);
       } else {
         // the images of the emulator: its name first (not firmware.upg or firmware.bin, its own update)
         if ((!endsWith(a.name, ".bin") && !endsWith(a.name, ".zip")) ||

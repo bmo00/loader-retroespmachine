@@ -3,12 +3,12 @@
 // (VGA 720x576 50Hz), as in CPCESP. V alone, the first start or video=auto: try the modes in turn.
 // Keys: arrows, PgUp/PgDn, Home/End, ENTER, DEL reset settings, F filter, O options (language,
 //       checks, log), C thanks to Eremus, CTRL+ALT+DEL or F12 restart,
-//       V video mode (VGA / CRT 15 kHz), W firmware files over WiFi (network app), F1 help.
+//       V video mode (VGA / CRT 15 kHz), W firmware files over WiFi (WiFi mode), F1 help.
 // SD layout: /loader.ini                          settings
 //            /.loader/firmwares/<emulator>/*.bin  firmware files, official names work as they are
 //            /.loader/settings/<emulator>/...      settings saved for each firmware
 //            /.loader/cache/                      fingerprints and compatibility
-//            /.loader/network.bin                 network app (W key), installed into esp1
+//            /.loader/update.bin                  a new version of the loader, installed at start-up
 #include <stdio.h>
 #include <algorithm>
 #include "esp_ota_ops.h"
@@ -138,7 +138,15 @@ static int bootKeys(int64_t until) {
   return letter == 'V' || kb->isVKDown(fabgl::VK_v) || kb->isVKDown(fabgl::VK_V) ? SCAN_KEY : -1;
 }
 
+RTC_NOINIT_ATTR uint32_t loaderMode;
+void networkMain();  // net/net_main.cpp: the WiFi mode, never returns
+
 extern "C" void app_main() {
+  if (loaderMode == LOADER_MODE_NETWORK) {
+    loaderMode = 0;  // a reset from there comes back to the menu
+    networkMain();
+  }
+  loaderMode = 0;
   BoardInfo board = detectBoard();  // before PS/2: it uses GPIO 26 and 27 for a moment
   inputBegin(PS2, board);  // keyboard and joysticks (ESPjoy)
   if (board.zxKeyboard || board.mcpKeyboard) zxStart(PS2.keyboard(), board.zxKeyboard ? ZX_SHIFT_REGISTER : ZX_MCP23017);  // the membrane too, into the same queue
@@ -228,7 +236,6 @@ extern "C" void app_main() {
   ui.loadImages(list);
 
   // preselect what is currently flashed
-  repairBoot();
   std::string loaded = loadedId();
   std::vector<int> ver(list.size(), 0);
   int sel = 0; bool found = false;
@@ -252,12 +259,13 @@ extern "C" void app_main() {
   applyFilter(list, ver, sel, loaded);
   LOG("card read in %d ms, loaded: %s", (int)(nowMs() - t), loaded.empty() ? "none" : loaded.c_str());
 
-  // the network app received a new version of itself: install it and go back to it
-  if (remove(NETWORK_START) == 0) {
-    LOG("new network app on the card, starting it");
+  // a new version of the loader left on the card by the WiFi mode (or the second step of its
+  // installation): it only comes back when there is nothing to install, or on failure
+  {
     ui.menu(list, ver, sel, loaded, 0);
-    ui.error(startNetwork(ui));  // only returns on failure
-    waitKey();
+    Failure f = updateLoader(ui);
+    if (failed(f)) { ui.error(f); waitKey(); }
+    loaded = loadedId();  // none after the first step of an update that failed later
   }
 
   if (trying) {
@@ -368,10 +376,10 @@ extern "C" void app_main() {
         }
         case fabgl::VK_F1: ui.help(); waitKey(); break;
         case fabgl::VK_w: case fabgl::VK_W:
-          fingerprints.stop();  // the card is needed
-          ui.error(startNetwork(ui));  // only returns on failure
-          waitKey();
-          break;
+          fingerprints.stop();
+          ui.step(S_NET_START);
+          LOG("WiFi mode");
+          restartToNetwork();  // the same app, started again with all the memory for WiFi
         case fabgl::VK_c: case fabgl::VK_C: ui.credits(); break;
         case fabgl::VK_o: case fabgl::VK_O: {
           bool wasVerify = config.verify;

@@ -674,15 +674,20 @@ static void testOffers() {
     return r;
   };
   Installed have;
-  have.loader = "1.1.0"; have.network = "1.2.0-beta1";
+  have.loader = "1.4.0";
   have.files[TARGET_ESPECTRUM].insert("espectrum.1.4.11.bin");
-  std::vector<Release> mine = { release("v1.2.0-beta2", true, { "loader-update-1.2.0-beta2.bin", "network-1.2.0-beta2.bin", "sd.zip" }),
-                                release("v1.1.0", false, { "loader-full-1.1.0.bin", "loader-update-1.1.0.bin", "network-1.1.0.bin" }) };
+  // one file per version, loader-<version>.bin; the files of the versions with two apps (before
+  // 1.4.0: loader-update-, network-) and the full image are for another partition table or for USB
+  std::vector<Release> mine = { release("v1.5.0-beta1", true, { "loader-1.5.0-beta1.bin", "loader-full-1.5.0-beta1.bin", "sd.zip" }),
+                                release("v1.4.0", false, { "loader-full-1.4.0.bin", "loader-1.4.0.bin" }),
+                                release("v1.3.1", false, { "loader-full-1.3.1.bin", "loader-update-1.3.1.bin", "network-1.3.1.bin" }) };
   std::vector<Offer> o = offersOf("bmo00/loader-retroespmachine", TARGET_LOADER, mine, false, have);
-  CHECK(o.size() == 2 && o[0].target == TARGET_LOADER && o[0].version == "1.1.0" && o[0].state == OFFER_INSTALLED);
-  CHECK(o.size() == 2 && o[1].target == TARGET_NETWORK && o[1].state == OFFER_OLDER);  // 1.1.0 < 1.2.0-beta1
+  CHECK(o.size() == 1 && o[0].target == TARGET_LOADER && o[0].version == "1.4.0" && o[0].state == OFFER_INSTALLED);
   o = offersOf("bmo00/loader-retroespmachine", TARGET_LOADER, mine, true, have);
-  CHECK(o.size() == 4 && o[0].version == "1.2.0-beta2" && o[0].state == OFFER_NEW && o[1].state == OFFER_NEW && o[0].prerelease);
+  CHECK(o.size() == 2 && o[0].version == "1.5.0-beta1" && o[0].state == OFFER_NEW && o[0].prerelease && o[1].state == OFFER_INSTALLED);
+  have.loader = "1.5.0";
+  o = offersOf("bmo00/loader-retroespmachine", TARGET_LOADER, mine, true, have);
+  CHECK(o.size() == 2 && o[0].state == OFFER_OLDER && o[1].state == OFFER_OLDER);
   std::vector<Release> zx = { release("v1.4.15", false, { "ESPectrum.1.4.15.bin", "firmware.upg", "firmware.bin" }),
                               release("v1.4.11", false, { "ESPectrum.1.4.11.bin", "firmware.upg" }) };
   zx[1].draft = true;

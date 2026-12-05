@@ -39,25 +39,26 @@ the board first:
 
     esptool.py --chip esp32 read_flash 0 0x400000 backup.bin
 
-First installation (erases the whole flash):
+Installation (erases the whole flash):
 
     esptool.py --chip esp32 erase_flash
     esptool.py --chip esp32 --baud 460800 write_flash 0x0 loader-full-<version>.bin
 
-Updates, keeping the settings and the loaded emulator:
+**Coming from 1.3.1 or older**: the partition table changed in 1.4.0 (the menu and the WiFi transfer
+are one app now), so those boards need this full installation once, over USB. The card stays as it
+is: emulator images, saved settings and `loader.ini` are kept (the emulator loaded is flashed again
+when it is booted). The old loaders do not offer the new versions.
 
-    esptool.py --chip esp32 --baud 460800 write_flash 0x220000 loader-update-<version>.bin
+Updates from 1.4.0 on, keeping the settings: from the web page of the WiFi transfer or from GitHub,
+without a USB cable (see [Updates over WiFi](#updates-over-wifi)), or over USB:
 
-and copy `.loader/network.bin` from `sd.zip` to the card: the loader installs the new network app
-from it the next time W is pressed. Both can also be updated from the web page of the WiFi transfer,
-without a USB cable (see [Updates over WiFi](#updates-over-wifi)).
+    esptool.py --chip esp32 --baud 460800 write_flash 0x220000 loader-<version>.bin
 
 | File | Address | Use |
 |---|---|---|
-| `loader-full-<version>.bin` | `0x0` | first installation, after `erase_flash` |
+| `loader-full-<version>.bin` | `0x0` | installation, after `erase_flash` |
+| `loader-<version>.bin` | `0x220000` | updates (over WiFi, or USB) |
 | `bootloader.bin` | `0x1000` | only when a release changes the bootloader |
-| `loader-update-<version>.bin` | `0x220000` | loader updates |
-| `network-<version>.bin` | `0x2A0000` | network app (WiFi transfer); the same file as `/.loader/network.bin` in `sd.zip` |
 | `loader.ini.example` | | every option of `loader.ini` |
 | `sd.zip` | | folders for the SD card |
 
@@ -76,7 +77,6 @@ What you put on the card (unzip `sd.zip` of the release in its root to get the f
     /
     |-- loader.ini                      settings; optional, created on the first start
     `-- .loader/
-        |-- network.bin                 network app (WiFi transfer), from sd.zip
         `-- firmwares/                  the emulator images, as .bin or .zip files
             |-- espectrum/              ESPectrum images, e.g. ESPectrum.1.4.11.bin
             |-- cpcesp/                 CPCESP images, e.g. CPCESP-1.0.bin, CPCESP.0.85.zip
@@ -155,7 +155,7 @@ cached in `/.loader/cache`. `tools/check_firmware.py` reports which images fit (
 | V | Video modes |
 | O | Options |
 | C | Thanks screen |
-| Print Screen | Screenshot: `/.loader/screenshots/screen-0001.bmp`, `-0002`... (any screen, also in the network app; the top left corner flashes when it is saved) |
+| Print Screen | Screenshot: `/.loader/screenshots/screen-0001.bmp`, `-0002`... (any screen, also in the WiFi mode; the top left corner flashes when it is saved) |
 | W | WiFi transfer |
 | F1 | Help |
 | Ctrl+Alt+Delete, F12 | Restart the loader |
@@ -238,7 +238,7 @@ app, together with a PS/2 keyboard, and the screens name its keys (BREAK, EDIT, 
 | SYMBOL SHIFT + key | the red symbol of the 48K (`! @ # $ % & ' ( ) _ < > ; " = + - ^ : ? / * , .`) |
 
 #### Joysticks (ESPjoy)
-DB9 joysticks (Atari, Mega Drive with 3 or 6 buttons) work in the loader and in the network app through
+DB9 joysticks (Atari, Mega Drive with 3 or 6 buttons) work in the menu and in the WiFi mode through
 a DB9 to PS/2 adapter such as the ESPjoy, which ESPectrum supports too: two joysticks, each one with
 its own codes. It is found by its first button pressed (it does not answer as a keyboard does); the
 log says `joystick 1 found (ESPjoy)` and a joystick shows after the board name at the foot of the
@@ -269,7 +269,8 @@ reads the joystick as it would after choosing it in its own menu. `ps2_port2=off
 away from the second port.
 
 ## WiFi transfer
-W starts the network app, which shows how to reach the board and what it receives. Firmware files
+W restarts the loader in its WiFi mode (the same app, started again so that WiFi has all the memory),
+which shows how to reach the board and what it receives. Firmware files
 are managed from a web page in any browser of the same network, at `http://retroespmachine.local`
 or at the address on the screen. The name is announced with mDNS (multicast DNS, the `.local` names
 of Bonjour and Avahi) and can be changed with `hostname` in `loader.ini`; Windows 10 and later, macOS,
@@ -284,7 +285,7 @@ The page has one tab per emulator and works on the folders of the card:
   subfolder. Each file is written as `<name>.upload`, checked (an app image, or a zip with a `.bin`
   the loader can read) and only then renamed, replacing the old file if confirmed. The date of the
   original file is kept, so the loader notices a replaced image. Partial files of an interrupted
-  transfer are deleted the next time the app starts.
+  transfer are deleted the next time the WiFi mode starts.
 - **Download**, **rename** (also into another folder, up to three levels) and **delete**. Empty
   folders are removed.
 - **Zip files** open as a subtree with the files inside. Each one can be downloaded (decompressed
@@ -297,35 +298,40 @@ The page has one tab per emulator and works on the folders of the card:
 <img src="docs/images/web.png" width="640" alt="Web page">
 
 ### Updates over WiFi
-The *Loader and network app* part of the page shows both versions and takes the files of the
-releases: `loader-update-<version>.bin` or `network-<version>.bin` (the page reads the version from
-the file and asks first; older versions are accepted too).
-- **Loader**: the file is saved as `/.loader/loader.bin` and checked whole (image header, segments
-  and the SHA-256 that ESP-IDF appends) before the loader partition is touched; then only the
-  sectors that differ are written, the result is verified and the new loader starts when the WiFi
-  screen is left. Writing takes a few seconds: do not switch the board off meanwhile. If it is cut
-  short and a reset brings the network app up, it writes the loader again from `loader.bin`; after
-  a power cut the board may start the emulator instead, and the loader has to be written by USB.
-- **Network app**: it cannot overwrite itself, so the file becomes `/.loader/network.bin` and the
-  board restarts; the loader installs it and starts it at once (marker `/.loader/network.start`),
-  and the page waits for it and reloads the versions.
+The *Loader update* part of the page shows the version running and takes the file of a release,
+`loader-<version>.bin` (the page reads the version from the file and asks first; older versions from
+1.4.0 on are accepted too). The file is saved as `/.loader/update.bin` and checked whole (image
+header, segments and the SHA-256 that ESP-IDF appends). A running app cannot write over itself, so
+the new version goes through the emulator slot:
+
+1. The board restarts into the menu, which saves the settings of the emulator loaded, writes the new
+   version into `esp0` and starts it from there.
+2. The new version copies itself to the loader partition, verifies it and restarts. It comes back to
+   the WiFi mode (marker `/.loader/network.start`); the page waits for it, about a minute in all.
+
+The emulator that was loaded is flashed again the next time it is booted. If the power fails during
+step 2, the bootloader finds that the loader partition does not hold a complete app and starts the
+copy in `esp0`, which does step 2 again. Copying `loader-<version>.bin` to the card as
+`/.loader/update.bin` by hand installs it the same way at the next start. Files that are not a
+loader for this partition table (the `loader-update` and `network` files of the versions before
+1.4.0) are refused.
 
 ### Versions from GitHub
-The network app looks for new versions in the releases of GitHub repositories, over HTTPS: the
-loader and the network app in `update_repo`, and the emulator images in `repo_espectrum`
+The WiFi mode looks for new versions in the releases of GitHub repositories, over HTTPS: the
+loader in `update_repo`, and the emulator images in `repo_espectrum`
 (EremusOne/ESPectrum), `repo_cpcesp` (EremusOne/CPCESP_alpha) and `repo_mspx` (none yet). It lists
 them by emulator, with their version, date, size, repository and state: *new*, *on the card*,
 *installed* or *older* than the one running. Getting one downloads it while checking the SHA-256
 that GitHub gives (older releases have none: then only the checks of an upload are made); emulator
-images are saved to their folder with their official name, and the loader and the network app are
-installed as in [Updates over WiFi](#updates-over-wifi).
+images are saved to their folder with their official name, and a new loader is installed as in
+[Updates over WiFi](#updates-over-wifi).
 
 - **On the screen**: U opens the list; Enter gets the selected version, R searches again. While it
   searches, each step shows what it is doing (clock, then each repository: connecting, KB received,
   how many versions are new), and a download shows its size and speed.
 - **On the web page**: *Look for versions* (with the same steps while it searches), a button for
   each version, and *Get all the new ones* for the emulator images.
-- With `update_check=start` the search runs when the network app joins the network, and the screen
+- With `update_check=start` the search runs when the WiFi mode joins the network, and the screen
   says how many versions are new. `update_channel=prerelease` (or *Offer test versions from GitHub* in the options of the loader) also
   offers prereleases; so does a board that runs one already (a version such as 1.2.0-beta1).
 
@@ -339,7 +345,7 @@ a network with Internet access (not the own network of the board); downloads run
 <img src="docs/images/web-versions.png" width="640" alt="Versions on GitHub, on the web page">
 
 HTTPS needs about 50 KB of memory, next to the 77 KB of the 64 colour screen. To leave it, the
-network app keeps its buffers small and reserves them only while they are used, draws the artwork
+WiFi mode keeps its buffers small and reserves them only while they are used, draws the artwork
 straight from flash, keeps the TLS buffers for the whole connection (so a long download does not
 fragment the memory) and only builds the TLS features GitHub needs; the web page is stored
 compressed.
@@ -356,14 +362,12 @@ names with characters other than plain ASCII can only be written there.
 
 **Safety.** The page has no password: anyone on the same network can change the files of the card,
 so use it on your own network or the own network of the board. The WiFi password is stored in plain
-text in `loader.ini`. The network app does not use the NVS partition (WiFi and radio calibration data
+text in `loader.ini`. The WiFi mode does not use the NVS partition (WiFi and radio calibration data
 stay in memory), so the settings of the loaded emulator are not touched.
 
-**How it runs.** The network app (`network/`) is a separate ESP-IDF app in `esp1`. W installs it
-from `/.loader/network.bin` when that file is another build, points otadata to it and restarts;
-leaving it, or any reset, comes back to the loader, which points otadata to the emulator again.
-`esp1` is also where an emulator writes its own updates: if the loaded emulator runs from there, its
-settings and image are saved to the card first, and booting it again flashes the saved image.
+**How it runs.** The menu and the WiFi mode are one app (`main/` and `main/net/`). W restarts it with
+a mark in RTC memory that selects the WiFi mode, so WiFi, the web server and HTTPS start with all the
+memory; leaving it, or any reset, comes back to the menu. Only one of the two runs at a time.
 
 API, used by the page (paths relative to `/.loader/firmwares`):
 
@@ -377,10 +381,10 @@ API, used by the page (paths relative to `/.loader/firmwares`):
 | `POST /api/rename?path=<zip>&entry=<name>&to=<name>` | rename an entry of a zip |
 | `POST /api/delete?path=<path>[&entry=<name>]` | delete a file, or an entry of a zip |
 | `GET /api/github/scan[?peek=1]` | looks for versions on GitHub (`peek`: the last result, without searching) |
-| `POST /api/github/get?id=<n>` | gets version `n` of the last search: saves an emulator image, installs the loader or the network app |
+| `POST /api/github/get?id=<n>` | gets version `n` of the last search: saves an emulator image, or a new loader to be installed after a restart |
 | `GET /api/github/test?repo=<owner/repo>[&asset=<text>][&save=1]` | HTTPS test (development): lists the releases of the repository (`update_repo` by default), downloads the first file whose name contains `asset` (`.bin` by default) checking its SHA-256, and with `save=1` writes it to the card, reads it back and deletes it; answers with times, speed and the lowest free memory |
 | `GET /api/log` | `/loader.old.log` and `/loader.log` (with `log=1`), for diagnosis |
-| `POST /api/system?mtime=<seconds>` | the body is `loader-update-<version>.bin` or `network-<version>.bin` |
+| `POST /api/system?mtime=<seconds>` | the body is `loader-<version>.bin`; the board restarts to install it |
 
 ## Video modes
 The loader uses the video modes of CPCESP 1.0: the same numbers, the same keys to hold at power on and
@@ -483,15 +487,15 @@ every option.
 | `filter` | `all`, `stable`, `rc`, `prerelease`, `beta`, `alpha` | `all` |
 | `verify` | 1 checks the SHA-256 fingerprint of each image | 0 |
 | `sd_khz` | SD card clock in kHz, 400 to 40000; 19000 is the value ESPectrum uses | 19000 |
-| `log` | 1 writes `/loader.log` (the network app too) | 0 |
+| `log` | 1 writes `/loader.log` (the WiFi mode too) | 0 |
 | `wifi_ssid`, `wifi_password` | network to join; the value is everything after `=`, `;` and `#` included | empty |
 | `wifi_mode` | `station` (join `wifi_ssid`) or `ap` (own network) | `station` |
 | `ap_password` | password of the own network, 8 to 63 characters; generated if empty | empty |
 | `hostname` | name on the network, announced with mDNS: `http://<hostname>.local` | `retroespmachine` |
-| `update_repo` | GitHub repository (`owner/repo`) of the releases of the loader and the network app | `bmo00/loader-retroespmachine` |
+| `update_repo` | GitHub repository (`owner/repo`) of the releases of the loader | `bmo00/loader-retroespmachine` |
 | `repo_espectrum`, `repo_cpcesp`, `repo_mspx` | GitHub repositories of the emulators (empty: none) | `EremusOne/ESPectrum`, `EremusOne/CPCESP_alpha`, empty |
 | `update_channel` | `stable`, or `prerelease` to be offered prereleases too | `stable` |
-| `update_check` | `off`, `manual` (U key, web page) or `start` (also when the network app starts) | `manual` |
+| `update_check` | `off`, `manual` (U key, web page) or `start` (also when the WiFi mode starts) | `manual` |
 | `keyboard` | layout for typing: `us`, `uk`, `es`, `it`, `fr`, `de`, `be`, `no` (empty: from the language) | empty |
 
 ## Saved settings
@@ -546,9 +550,7 @@ A file in the database is shown with its real version, whatever its name.
     0x040000  +----------------+---------+
               | esp0           | 1920 KB | emulator slot
     0x220000  +----------------+---------+
-              | loader         |  512 KB | this menu (factory partition)
-    0x2A0000  +----------------+---------+
-              | esp1           | 1344 KB | network app (W), or an update made by an emulator
+              | loader         | 1856 KB | the menu and the WiFi mode (factory partition)
     0x3F0000  +----------------+---------+
               | ldrstate       |   64 KB | what is loaded in esp0
     0x400000  +----------------+---------+
@@ -567,7 +569,6 @@ ESP-IDF 4.4.8 with Arduino-ESP32 2.0.17 and FabGL as components:
     npm install playwright && npx playwright install chromium
     node tools/make_assets.js
     idf.py build                 # the loader
-    idf.py -C network build      # the network app, network/build/loader-network.bin
 
 - `patches/fabgl-keyboard-boot-keys.patch` removes the "set scancode set 2" command FabGL sends after
   resetting the keyboard; many keyboards forget the keys held down after it (ESPectrum's FabGL does
@@ -575,14 +576,14 @@ ESP-IDF 4.4.8 with Arduino-ESP32 2.0.17 and FabGL as components:
 - `tools/make_assets.js` downloads the logos and flags from the official sites and writes
   `main/generated/assets.inc`. They belong to their authors and only appear in this repository in
   the screenshots of `docs/images`; without them the firmware builds and the menu shows text.
-- The network app shares the sources of `main/` and adds `network/sdkconfig.defaults` (no WiFi data
-  in NVS, smaller WiFi buffers). Its page is `network/main/page.html`, built into the app.
+- The WiFi mode is in `main/net/` (its page, `main/net/page.html`, is built into the app compressed);
+  `sdkconfig.defaults` keeps WiFi data out of NVS and makes the WiFi and TLS buffers small.
 - `sdkconfig.defaults` selects newlib-nano formatting, no IDF log or error name strings and silent
   assertions, to keep the image small.
 - Every push and pull request runs `.github/workflows/ci.yml`: the FabGL patches, the PC tests (also
   `testTextWidths`, which checks that every text fits its place in every language and with every
-  keyboard, from `main/layout.h`), the build of both apps and `tools/check_sizes.py`, which compares
-  binary sizes and static RAM with [`tools/size_budget.json`](tools/size_budget.json) and with the
+  keyboard, from `main/layout.h`), the build and `tools/check_sizes.py`, which compares
+  binary size, static RAM and IRAM with [`tools/size_budget.json`](tools/size_budget.json) and with the
   latest release (table in the job summary; a limit passed fails the run).
 - Releases are built by the GitHub Actions workflow `.github/workflows/release.yml` (Actions ->
   Release -> Run workflow), from a branch, tag or commit. The version is `version.txt`, the tag
@@ -607,9 +608,11 @@ ESP-IDF 4.4.8 with Arduino-ESP32 2.0.17 and FabGL as components:
 | `tools/release_notes.py <version>` | prints the section of `CHANGELOG.md` for a version |
 
 ## Limitations
-- `esp1` has 1344 KB, so the update function of the emulators does not fit for ESPectrum and CPCESP
-  images larger than that. To update, add the new image to the card (or send it over WiFi). An
-  update made by an emulator replaces the network app, which W installs again from the card.
+- The emulators cannot update themselves from their own menus: there is no second app slot for them
+  (the loader takes that room). To update one, add the new image to the card, send it over WiFi or
+  get it from GitHub.
+- Updating the loader over WiFi uses the emulator slot: the emulator loaded is flashed again the
+  next time it is booted.
 - WiFi transfer uses 2.4 GHz networks (the ESP32 has no 5 GHz radio).
 - ESPectrum 1.0 and earlier cannot run with this partition layout.
 - The second PS/2 port (GPIO 26/27) is only used on boards where those pins are free: not on ESPectrum
@@ -622,7 +625,7 @@ Software built into the firmware:
 
 | Component | Use | License |
 |---|---|---|
-| [ESP-IDF](https://github.com/espressif/esp-idf) 4.4.8 | framework of both apps; `bootloader_components/main` is based on its bootloader | Apache 2.0 |
+| [ESP-IDF](https://github.com/espressif/esp-idf) 4.4.8 | framework; `bootloader_components/main` is based on its bootloader | Apache 2.0 |
 | [FabGL](https://github.com/fdivitto/FabGL) (commit 484eeac) | VGA output, fonts, PS/2 keyboard; patched by `patches/*.patch` | GPL v3 |
 | [Arduino-ESP32](https://github.com/espressif/arduino-esp32) 2.0.17 | needed by FabGL | LGPL 2.1 |
 | mbedTLS, lwIP, FatFs, wpa_supplicant, mDNS, esp_http_server (in ESP-IDF) | TLS support, network stack, card file system, WiFi, `.local` name, web server | Apache 2.0, BSD 3-clause, FatFs (BSD style), BSD, Apache 2.0, Apache 2.0 |

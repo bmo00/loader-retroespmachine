@@ -58,7 +58,7 @@ static const char * const TEMPLATE =
   "hostname=retroespmachine\n"
   "; keyboard layout for typing passwords: us, uk, es, it, fr, de (empty: from the language)\n"
   "keyboard=\n"
-  "; GitHub repository (owner/repo) of the releases of the loader and the network app\n"
+  "; GitHub repository (owner/repo) of the releases of the menu and the WiFi mode\n"
   "update_repo=bmo00/loader-retroespmachine\n"
   "; GitHub repositories of the emulators (empty: none)\n"
   "repo_espectrum=EremusOne/ESPectrum\n"
@@ -66,7 +66,7 @@ static const char * const TEMPLATE =
   "repo_mspx=\n"
   "; stable or prerelease (prereleases are offered too)\n"
   "update_channel=stable\n"
-  "; off, manual (U key in the network app, button of the web page) or start (also when it starts)\n"
+  "; off, manual (U key in the WiFi mode, button of the web page) or start (also when it starts)\n"
   "update_check=manual\n";
 
 static std::string trim(std::string const & s) {

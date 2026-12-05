@@ -63,8 +63,7 @@ static std::string lower(std::string s) {
 // what the board has: versions running and emulator files on the card (zip entries too)
 static Installed installed() {
   Installed h;
-  h.network = esp_ota_get_app_description()->version;
-  h.loader = loaderVersion();
+  h.loader = esp_ota_get_app_description()->version;
   cardLock();
   for (int e = 0; e < 3; ++e) {
     std::set<std::string> & names = h.files[TARGET_ESPECTRUM + e];
@@ -127,7 +126,7 @@ static void scan() {
         continue;
       }
       // prereleases too with update_channel=prerelease, or when the board runs one already (a beta)
-      bool pre = settings.prereleases || have.loader.find('-') != std::string::npos || have.network.find('-') != std::string::npos;
+      bool pre = settings.prereleases || have.loader.find('-') != std::string::npos;
       std::vector<Offer> o = offersOf(s.repo, s.kind, releases, pre, have);
       int fresh = 0;
       for (auto const & x : o) if (x.state == OFFER_NEW) ++fresh;
@@ -138,7 +137,7 @@ static void scan() {
       r.offers.insert(r.offers.end(), o.begin(), o.end());
     }
   }
-  // loader and network app first, then the emulators, as in TARGET order; newest first in each
+  // loader and WiFi mode first, then the emulators, as in TARGET order; newest first in each
   std::stable_sort(r.offers.begin(), r.offers.end(), [](Offer const & a, Offer const & b) { return a.target < b.target; });
   for (auto const & o : r.offers) if (o.state == OFFER_NEW) ++r.fresh;
   std::lock_guard<std::mutex> g(lock);
@@ -214,10 +213,9 @@ GetResult updatesGet(size_t index, std::function<void(uint32_t, uint32_t)> const
       }
     } else {
       AppInfo app;
-      SystemResult s = installSystem(part, app, [&](int pc) { progress(pc, 100); });
-      if (s == SYSTEM_LOADER_INSTALLED) res = GET_LOADER_INSTALLED;
-      else if (s == SYSTEM_NETWORK_SAVED) res = GET_NETWORK_SAVED;
-      else error = s == SYSTEM_REJECTED ? "content" : "flash";
+      SystemResult s = installSystem(part, app);
+      if (s == SYSTEM_SAVED) res = GET_UPDATE_SAVED;
+      else error = s == SYSTEM_REJECTED ? "content" : "write";
     }
     cardUnlock();
   });

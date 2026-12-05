@@ -25,3 +25,13 @@
   REG_WRITE(RTC_CNTL_STORE0_REG, LOADER_MENU_MAGIC);
   esp_restart();
 }
+
+// The menu and the WiFi mode are one app that restarts between them, so each one starts with all
+// the memory: the mode of the next start is kept in RTC memory, which a restart does not clear
+// (main.cpp reads it; anything else, as after power on, is the menu).
+#define LOADER_MODE_NETWORK 0x4E455431u
+extern uint32_t loaderMode;
+[[noreturn]] static inline void restartToNetwork() {
+  loaderMode = LOADER_MODE_NETWORK;
+  restartToMenu();
+}

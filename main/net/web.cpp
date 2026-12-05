@@ -137,7 +137,7 @@ static esp_err_t info(httpd_req_t * r) {
   cardUnlock();
   static const char * const TITLE[] = { "ESPectrum", "CPCESP", "MSPX" };
   std::string s = "{\"version\":" + jsonString(esp_ota_get_app_description()->version) +
-                  ",\"loader\":" + jsonString(loaderVersion()) + ",\"board\":" + jsonString(boardName) +
+                  ",\"board\":" + jsonString(boardName) +
                   ",\"lang\":\"" + LANG_CODE[language] + "\",\"free\":" + decimal(freeBytes) +
                   ",\"total\":" + decimal(total) + ",\"emulators\":[";
   for (int i = 0; i < EMULATOR_KEY_COUNT; ++i)
@@ -297,27 +297,23 @@ static void restartSoon() {
   ++activity.serial;
 }
 
-// loader-update-<v>.bin or network-<v>.bin, checked whole before anything is replaced
-// the answer to an installed loader or network app (installSystem), and what follows
+// loader-<v>.bin, checked whole before anything is replaced
+// the answer to a loader image received (installSystem), and what follows
 static esp_err_t systemAnswer(httpd_req_t * r, SystemResult res, AppInfo const & app) {
-  bool loader = app.project == LOADER_PROJECT;
-  std::string body = std::string("{\"kind\":\"") + (loader ? "loader" : "network") + "\",\"version\":" + jsonString(app.version) + "}";
   switch (res) {
     case SYSTEM_REJECTED:
-      event(N_REJECTED, app.project.empty() ? std::string("update") : app.project);
+      event(N_REJECTED, app.project.empty() ? std::string("update") : app.project + " " + app.version);
       return error(r, "422 Unprocessable Entity", app.project.empty() ? "content" : "project");
     case SYSTEM_FAILED:
-      if (loader) event(N_LOADER_FAILED, app.version);
-      return error(r, "500 Internal Server Error", loader ? "flash" : "write");
-    case SYSTEM_NETWORK_SAVED:
-      event(N_NETWORK_RECEIVED, app.version);
-      json(r, body);
+      event(N_LOADER_FAILED, app.version);
+      return error(r, "500 Internal Server Error", "write");
+    case SYSTEM_SAVED:
+    default:
+      // the menu installs it and comes back here: the page waits for the new version
+      event(N_LOADER_UPDATED, app.version);
+      json(r, std::string("{\"kind\":\"loader\",\"version\":") + jsonString(app.version) + "}");
       restartSoon();
       return ESP_OK;
-    case SYSTEM_LOADER_INSTALLED:
-    default:
-      event(N_LOADER_UPDATED, app.version);
-      return json(r, body);
   }
 }
 
@@ -326,16 +322,14 @@ static esp_err_t updateApp(httpd_req_t * r) {
   cardCheck();
   std::string part = LOADER_DIR "/update" UPLOAD_SUFFIX;
   // what the page says it sends, only for the screen: the image itself is checked below
-  std::string kind = query(r, "kind"), shown = query(r, "version").substr(0, 32);
-  NStr doing = kind == "loader" ? N_RECEIVING_LOADER : kind == "network" ? N_RECEIVING_NETWORK : N_RECEIVING;
-  esp_err_t e = receive(r, part, doing == N_RECEIVING ? std::string("update") : shown, doing);
+  std::string shown = query(r, "version").substr(0, 32);
+  esp_err_t e = receive(r, part, shown.empty() ? std::string("update") : shown, shown.empty() ? N_RECEIVING : N_RECEIVING_LOADER);
   if (e != ESP_OK) return e == ESP_FAIL ? ESP_FAIL : ESP_OK;
   long mtime = atol(query(r, "mtime").c_str());
   if (mtime > 0) { struct utimbuf t = { mtime, mtime }; utime(part.c_str(), &t); }
   AppInfo app;
-  bool loader = query(r, "kind") == "loader";
-  if (loader) working(N_UPDATING, shown, 0, 100);
-  SystemResult res = installSystem(part, app, [&](int pc) { working(N_UPDATING, app.version, pc, 100); });
+  working(N_UPDATING, shown, 0, 0);
+  SystemResult res = installSystem(part, app);
   working(N_COUNT, "", 0, 0);
   return systemAnswer(r, res, app);
 }
@@ -634,14 +628,13 @@ static esp_err_t versionsGet(httpd_req_t * r) {
     version = res.offers[index].version;
   }
   GetResult got = updatesGet(index, [&](uint32_t done, uint32_t total) {
-    working(total == 100 && done <= 100 ? N_UPDATING : N_DOWNLOADING, name, done, total); }, err);
+    working(N_DOWNLOADING, name, done, total); }, err);
   working(N_COUNT, "", 0, 0);
   switch (got) {
     case GET_SAVED: event(N_RECEIVED, name); return json(r, "{\"done\":\"saved\"}");
-    case GET_LOADER_INSTALLED: event(N_LOADER_UPDATED, version); return json(r, "{\"done\":\"loader\"}");
-    case GET_NETWORK_SAVED:
-      event(N_NETWORK_RECEIVED, version);
-      json(r, "{\"done\":\"network\"}");
+    case GET_UPDATE_SAVED:
+      event(N_LOADER_UPDATED, version);
+      json(r, "{\"done\":\"update\"}");
       restartSoon();
       return ESP_OK;
     default:

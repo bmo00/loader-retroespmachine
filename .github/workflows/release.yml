@@ -134,16 +134,16 @@ jobs:
         run: |
           . "$IDF_PATH/export.sh" > /dev/null
           idf.py build
-          idf.py -C network build
+          python tools/check_sizes.py
           mkdir -p dist sd/.loader/firmwares/espectrum sd/.loader/firmwares/cpcesp sd/.loader/firmwares/mspx
+          # loader-full: everything, for USB (the partition table too). loader-<version>.bin: the app
+          # alone, for updates over WiFi (the name the loader looks for from 1.4.0 on; the versions
+          # before it look for loader-update- and network-, which are for another partition table)
           python "$IDF_PATH/components/esptool_py/esptool/esptool.py" --chip esp32 merge_bin \
             -o "dist/loader-full-$VERSION.bin" --flash_mode dio --flash_freq 80m --flash_size 4MB \
             0x1000 build/bootloader/bootloader.bin 0x8000 build/partition_table/partition-table.bin \
-            0x3e000 build/ota_data_initial.bin 0x220000 build/esp32-loader.bin \
-            0x2a0000 network/build/loader-network.bin
-          cp build/esp32-loader.bin "dist/loader-update-$VERSION.bin"
-          cp network/build/loader-network.bin "dist/network-$VERSION.bin"
-          cp network/build/loader-network.bin sd/.loader/network.bin
+            0x3e000 build/ota_data_initial.bin 0x220000 build/esp32-loader.bin
+          cp build/esp32-loader.bin "dist/loader-$VERSION.bin"
           cp build/bootloader/bootloader.bin tools/loader.ini.example dist/
           cp tools/loader.ini.example sd/
           (cd sd && python3 -c 'import shutil; shutil.make_archive("../dist/sd", "zip", ".")')
@@ -159,8 +159,7 @@ jobs:
           body_path: prepared/notes.md
           files: |
             dist/loader-full-${{ env.VERSION }}.bin
-            dist/loader-update-${{ env.VERSION }}.bin
-            dist/network-${{ env.VERSION }}.bin
+            dist/loader-${{ env.VERSION }}.bin
             dist/bootloader.bin
             dist/loader.ini.example
             dist/sd.zip

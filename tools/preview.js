@@ -13,8 +13,8 @@ const names = i18n.match(/enum Str \{([\s\S]*?)S_COUNT/)[1].match(/S_\w+/g);
 const table = i18n.slice(i18n.indexOf('STRINGS['));
 const rows = [...table.matchAll(/^\s*\{ ((?:"[^"]*",?\s*)+)\},/gm)].map(m => [...m[1].matchAll(/"([^"]*)"/g)].map(s => s[1]));
 const STR = Object.fromEntries(names.map((n, i) => [n, rows[i]]));
-// strings of the network app
-const netI18n = read('network/main/net_i18n.h').toString();
+// strings of the WiFi mode
+const netI18n = read('main/net/net_i18n.h').toString();
 const netNames = netI18n.match(/enum NStr \{([\s\S]*?)N_COUNT/)[1].match(/N_\w+/g);
 const netRows = [...netI18n.slice(netI18n.indexOf('NSTRINGS[')).matchAll(/^\s*\{ ((?:"[^"]*",?\s*)+)\},/gm)]
   .map(m => [...m[1].matchAll(/"([^"]*)"/g)].map(s => s[1]));
@@ -267,7 +267,7 @@ function foot(s, { board = 'TTGO VGA32', video = 'VGA 400x300 60Hz', keyboard = 
   s.text(318 - 19 * 6, 230, 'retroespmachine.com', CYAN, true);
 }
 
-// network app, mirrors network/main/netui.cpp
+// WiFi mode, mirrors main/net/netui.cpp
 function netFrame(s) {
   [RED, YELLOW, GREEN, CYAN].forEach((c, i) => s.fill(0, i * 2, 320, 2, c));
   const logo = img('logo');
@@ -410,7 +410,7 @@ function splash(s, rows) {
   versionLabel(s);
 }
 
-// versions on GitHub (U key of the network app), as NetUi::chooseOffer
+// versions on GitHub (U key of the WiFi mode), as NetUi::chooseOffer
 function versions(s, offers, sel) {
   s.fill(0, 0, 320, 240, BLACK);
   s.centered(160, 8, s.tr('N_VERSIONS'), AMBER);
@@ -441,7 +441,7 @@ const shots = [
     ['S_SPLASH_VIDEO', 'CRT 384x288 50Hz', CYAN], ['S_SPLASH_EMULATORS', '3'], ['S_SPLASH_VERSIONS', '54']])],
   ['0-splash-reading-fr', 'fr', s => splash(s, [['S_SPLASH_CARD', '16 GB'], ['S_SPLASH_BOARD', 'TTGO VGA32', CYAN],
     ['S_SPLASH_VIDEO', 'VGA 640x480 60Hz', CYAN], ['S_SPLASH_EMULATORS', '']])],
-  ['readme-versions', 'en', s => versions(s, [['Loader', NEXT, 'new'], ['Network', NEXT, 'new'], ['Loader', CUR, 'installed'],
+  ['readme-versions', 'en', s => versions(s, [['Loader', NEXT, 'new'], ['Loader', CUR, 'installed'],
     ['ESPectrum', '1.4.15', 'new'], ['ESPectrum', '1.4.11', 'on_card'], ['ESPectrum', '1.3.2', 'on_card'], ['CPCESP', '0.85', 'on_card'],
     ['CPCESP', '0.84.1', 'new']], 3)],
   ['10-flash-es', 'es', s => { menu(s, { sel: 1, ver: index(1, '0.90.pr9'), loaded: 'espectrum-1.4.11' }); step(s, 'S_FLASHING', 'CPCESP.0.90.pr4, desde all.zip', 47); }],

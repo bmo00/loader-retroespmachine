@@ -28,12 +28,18 @@ std::string loadedId();
 // Deletes the saved settings of a version (not a saved firmware).
 Failure resetSettings(Version const & version);
 
-// Points otadata back to the emulator if the network app was the last one started.
-void repairBoot();
-
-// Starts the network app in esp1, installing it first from /.loader/network.bin if that file is a
-// different build. Only returns on failure.
-Failure startNetwork(SwapUi & ui);
+// A new version of the loader (UPDATE_BIN) cannot be written over the one running: it goes through
+// the emulator slot.
+//   1. the version running, from the loader partition: saves the settings of the emulator loaded and
+//      forgets it, flashes UPDATE_BIN into esp0 and starts it from there
+//   2. the new version, running from esp0: copies itself to the loader partition, makes it the boot
+//      partition again and restarts (to the WiFi mode if NETWORK_START is there)
+// A power cut during 2 leaves esp0 complete: the bootloader starts it when the loader partition
+// does not hold a valid app, and 2 runs again. The emulator is flashed again when it is booted.
+// Call at start-up with the screen ready. Returns when there is nothing to install (no file, the
+// same build, or a file that is not a loader for this partition table, which is removed) or on
+// failure.
+Failure updateLoader(SwapUi & ui);
 
 // Boots the given firmware. Only returns on failure.
 // videoMode: loader mode to set in the emulator settings, -1 to leave them alone.

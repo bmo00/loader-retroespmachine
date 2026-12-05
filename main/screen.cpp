@@ -188,7 +188,7 @@ std::string Screen::keys(const char * text) { return keyNames(text, membrane, pa
 const char * Screen::tr(Str s) {
   if (!membrane && !pad) return STRINGS[s][lang];
   // with other key names: built once per string, language and keyboard; the table only exists
-  // with the membrane or a joystick (the network app needs its memory for HTTPS)
+  // with the membrane or a joystick (the WiFi mode needs its memory for HTTPS)
   struct Entry { std::string text; int key = 0; };
   static Entry * cache = new Entry[S_COUNT];
   Entry & e = cache[s];

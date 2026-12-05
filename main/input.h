@@ -1,4 +1,4 @@
-// Keyboards and joysticks, for the loader and the network app.
+// Keyboards and joysticks, for the menu and the WiFi mode.
 //   PS/2 port 0 (GPIO 33/32, the keyboard port, the USB-A one on ESPectrum boards): a keyboard or
 //     an ESPjoy
 //   PS/2 port 1 (GPIO 26/27, the mouse port of the TTGO VGA32): an ESPjoy (or a second keyboard),

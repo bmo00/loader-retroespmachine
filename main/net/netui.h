@@ -1,4 +1,4 @@
-// Screens of the network app, on the same layout as the loader (screen.h).
+// Screens of the WiFi mode, on the same layout as the loader (screen.h).
 #pragma once
 #include <string>
 #include <vector>

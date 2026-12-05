@@ -132,7 +132,7 @@ verify=0
 
 ; --- WiFi transfer (W key) ------------------------------------------------------
 
-; The W key starts the network app: a web page to upload, download, rename and
+; The W key starts the WiFi mode: a web page to upload, download, rename and
 ; delete firmware files without taking the card out. Open http://<hostname>.local
 ; or the address shown on the screen. The page has no password: use it only on
 ; your own network. Networks can also be chosen on the screen (N key), with the
@@ -168,12 +168,12 @@ keyboard=
 
 ; --- Versions from GitHub -------------------------------------------------------
 
-; The network app looks for new versions in the releases of GitHub repositories
+; The WiFi mode looks for new versions in the releases of GitHub repositories
 ; ("owner/repo") over HTTPS: U key on its screen, or "Look for versions" on the
-; web page. It downloads them checking their SHA-256: the loader and the network
-; app are installed, emulator images are saved to their folder.
+; web page. It downloads them checking their SHA-256: a new loader is installed
+; (the board restarts twice), emulator images are saved to their folder.
 
-; Releases of the loader and the network app.
+; Releases of the loader.
 ; Default: bmo00/loader-retroespmachine
 update_repo=bmo00/loader-retroespmachine
 
@@ -193,7 +193,7 @@ update_channel=stable
 ; When to look:
 ;   off    = never
 ;   manual = U key or the web page button
-;   start  = also when the network app starts (it shows how many are new)
+;   start  = also when the WiFi mode starts (it shows how many are new)
 ; Default: manual
 update_check=manual
 

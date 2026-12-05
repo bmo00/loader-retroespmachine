@@ -1,5 +1,5 @@
 # Checks every push and pull request: the FabGL patches apply, the PC tests pass (text widths
-# included), the loader and the network app build, and their sizes stay within
+# included), the loader builds, and its size, static RAM and IRAM stay within
 # tools/size_budget.json (table in the job summary, compared with the latest release).
 # Built without artwork (tools/make_assets.js runs only for releases): the menu shows text instead.
 name: CI
@@ -40,7 +40,6 @@ jobs:
         run: |
           . "$IDF_PATH/export.sh" > /dev/null
           idf.py build
-          idf.py -C network build
 
       - name: Sizes
         env:

@@ -11,7 +11,7 @@
 //   POST /api/github/get?id=N    downloads offer N of the last search and saves or installs it
 //   GET  /api/github/test?repo=owner/repo[&asset=text][&save=1][&count=N]
 //                                HTTPS test: lists releases, downloads one file and checks it
-//   POST /api/system?mtime=T     body: loader-update-<v>.bin or network-<v>.bin (update.h)
+//   POST /api/system?mtime=T     body: loader-<v>.bin (update.h)
 // Paths are relative to /.loader/firmwares (files.h). Errors: JSON {"error": "<code>"}.
 #pragma once
 #include <stdint.h>
@@ -25,7 +25,7 @@ struct Activity {
   NStr doing = N_COUNT;       // N_RECEIVING or N_UPDATING with a progress bar, N_COUNT if idle
   std::string name;           // of the file
   uint32_t done = 0, total = 0;
-  bool restart = false;       // a new network app is on the card: back to the loader to install it
+  bool restart = false;       // a new loader is on the card: back to the menu to install it
   std::vector<Event> events;  // newest last, a few
   uint32_t serial = 0;        // changes with every update
 };

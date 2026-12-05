@@ -81,51 +81,51 @@ footer a { color: #0ff; }
 <footer><a href="https://www.retroespmachine.com">www.retroespmachine.com</a></footer>
 <script>
 const T = {
-  en: { vtitle: 'Versions on GitHub', vhint: 'Releases of the repositories of loader.ini (update_repo, repo_espectrum, repo_cpcesp, repo_mspx), downloaded and checked by the board.', vscan: 'Look for versions', vall: 'Get all the new ones', vsearching: 'Looking...', vclock: 'Clock', vwaiting: 'waiting', vconnecting: 'connecting...', vreceiving: 'receiving %1', vfound: '%1 versions, %2 new', vnothing: '%1 versions, none new', verr: 'error', vnone: 'No versions found', vget: 'Get', vinstall: 'Install', vagain: 'Again', v_new: 'new', v_on_card: 'on the card', v_installed: 'installed', v_older: 'older', vversion: 'Version', vfile: 'File', vfrom: 'From', vstatus: 'State', vdone: '%1 saved', vloader: 'Loader %1 installed. It starts when you leave the WiFi screen.', e_sha256: 'the file does not match its SHA-256 on GitHub', e_download: 'download failed', loader_t: 'Loader', network_t: 'Network app',
+  en: { vtitle: 'Versions on GitHub', vhint: 'Releases of the repositories of loader.ini (update_repo, repo_espectrum, repo_cpcesp, repo_mspx), downloaded and checked by the board.', vscan: 'Look for versions', vall: 'Get all the new ones', vsearching: 'Looking...', vclock: 'Clock', vwaiting: 'waiting', vconnecting: 'connecting...', vreceiving: 'receiving %1', vfound: '%1 versions, %2 new', vnothing: '%1 versions, none new', verr: 'error', vnone: 'No versions found', vget: 'Get', vinstall: 'Install', vagain: 'Again', v_new: 'new', v_on_card: 'on the card', v_installed: 'installed', v_older: 'older', vversion: 'Version', vfile: 'File', vfrom: 'From', vstatus: 'State', vdone: '%1 saved', e_sha256: 'the file does not match its SHA-256 on GitHub', e_download: 'download failed', loader_t: 'Loader',
         board: 'board %1', unknown: 'unknown',
         e_crc_net: 'the file arrived damaged (CRC32), send it again', e_crc_card: 'the copy on the card does not match (CRC32): card error, try again', e_crc_zip: 'the file inside the zip is damaged (CRC32)', verified: 'checked',
         newentry: 'New name inside the zip (folders allowed):', inzip: '%1 files inside', e_zipedit: 'the zip could not be changed (name taken?)',
-        sys: 'Loader and network app', versions: 'Loader %1 · network app %2', syshint: 'loader-update-<version>.bin or network-<version>.bin, from the releases', sysbtn: 'Update...', notapp: 'not an image of the loader or of the network app', q_loader: 'Update the loader from %1 to %2? Do not switch the board off until it ends.', q_network: 'Update the network app from %1 to %2? The board restarts and comes back in about 20 seconds.', loaderdone: 'Loader updated to %1. It starts when you leave the WiFi screen.', restarting: 'Installing and restarting...', networkdone: 'Network app %1 installed', e_project: 'not an image of the loader or of the network app', e_flash: 'the loader could not be written: do not switch the board off and try again',
+        sys: 'Loader update', versions: 'Loader %1', syshint: 'loader-<version>.bin, from the releases', sysbtn: 'Update...', notapp: 'not an image of the loader', q_loader: 'Update the loader from %1 to %2? The board restarts twice and comes back in about a minute. Do not switch it off.', restarting: 'Installing and restarting...', networkdone: 'Loader %1 installed', e_project: 'not a loader for this partition table (1.4.0 or later)',
         drop: 'Drop .bin or .zip files here', folder: 'Folder (optional):', choose: 'Choose files', file: 'File', size: 'Size', date: 'Date',
         free: '%1 free of %2', empty: 'No files', down: 'Download', ren: 'Rename', del: 'Delete', newname: 'New name (folders allowed):',
         sure: 'Delete %1?', replace: '%1 already exists. Replace it?', done: 'done', error: 'Error',
         e_path: 'name not allowed (.bin or .zip, up to 3 folders)', e_exists: 'already exists', e_space: 'not enough space on the card',
         e_content: 'not a firmware image', e_zip: 'the zip has no .bin the loader can read', e_missing: 'not found', e_write: 'could not write to the card', e_net: 'connection lost' },
-  es: { vtitle: 'Versiones en GitHub', vhint: 'Releases de los repositorios de loader.ini (update_repo, repo_espectrum, repo_cpcesp, repo_mspx), descargadas y comprobadas por la placa.', vscan: 'Buscar versiones', vall: 'Descargar todas las nuevas', vsearching: 'Buscando...', vclock: 'Hora', vwaiting: 'en espera', vconnecting: 'conectando...', vreceiving: 'recibiendo %1', vfound: '%1 versiones, %2 nuevas', vnothing: '%1 versiones, ninguna nueva', verr: 'error', vnone: 'No se encontraron versiones', vget: 'Descargar', vinstall: 'Instalar', vagain: 'Otra vez', v_new: 'nueva', v_on_card: 'en la tarjeta', v_installed: 'instalada', v_older: 'anterior', vversion: 'Versión', vfile: 'Fichero', vfrom: 'Origen', vstatus: 'Estado', vdone: '%1 guardado', vloader: 'Loader %1 instalado. Arranca al salir de la pantalla WiFi.', e_sha256: 'el fichero no coincide con su SHA-256 de GitHub', e_download: 'falló la descarga', loader_t: 'Loader', network_t: 'App de red',
+  es: { vtitle: 'Versiones en GitHub', vhint: 'Releases de los repositorios de loader.ini (update_repo, repo_espectrum, repo_cpcesp, repo_mspx), descargadas y comprobadas por la placa.', vscan: 'Buscar versiones', vall: 'Descargar todas las nuevas', vsearching: 'Buscando...', vclock: 'Hora', vwaiting: 'en espera', vconnecting: 'conectando...', vreceiving: 'recibiendo %1', vfound: '%1 versiones, %2 nuevas', vnothing: '%1 versiones, ninguna nueva', verr: 'error', vnone: 'No se encontraron versiones', vget: 'Descargar', vinstall: 'Instalar', vagain: 'Otra vez', v_new: 'nueva', v_on_card: 'en la tarjeta', v_installed: 'instalada', v_older: 'anterior', vversion: 'Versión', vfile: 'Fichero', vfrom: 'Origen', vstatus: 'Estado', vdone: '%1 guardado', e_sha256: 'el fichero no coincide con su SHA-256 de GitHub', e_download: 'falló la descarga', loader_t: 'Loader',
         board: 'placa %1', unknown: 'desconocida',
         e_crc_net: 'el fichero llegó dañado (CRC32), vuelve a enviarlo', e_crc_card: 'la copia en la tarjeta no coincide (CRC32): error de la tarjeta, inténtalo otra vez', e_crc_zip: 'el fichero dentro del zip está dañado (CRC32)', verified: 'comprobado',
         newentry: 'Nombre nuevo dentro del zip (se admiten carpetas):', inzip: '%1 ficheros dentro', e_zipedit: 'no se pudo cambiar el zip (¿nombre repetido?)',
-        sys: 'Loader y app de red', versions: 'Loader %1 · app de red %2', syshint: 'loader-update-<versión>.bin o network-<versión>.bin, de las releases', sysbtn: 'Actualizar...', notapp: 'no es una imagen del loader ni de la app de red', q_loader: '¿Actualizar el loader de %1 a %2? No apagues la placa hasta que termine.', q_network: '¿Actualizar la app de red de %1 a %2? La placa se reinicia y vuelve en unos 20 segundos.', loaderdone: 'Loader actualizado a %1. Arranca al salir de la pantalla WiFi.', restarting: 'Instalando y reiniciando...', networkdone: 'App de red %1 instalada', e_project: 'no es una imagen del loader ni de la app de red', e_flash: 'no se pudo escribir el loader: no apagues la placa y vuelve a intentarlo',
+        sys: 'Actualización del loader', versions: 'Loader %1', syshint: 'loader-<versión>.bin, de las releases', sysbtn: 'Actualizar...', notapp: 'no es una imagen del loader', q_loader: '¿Actualizar el loader de %1 a %2? La placa se reinicia dos veces y vuelve en un minuto más o menos. No la apagues.', restarting: 'Instalando y reiniciando...', networkdone: 'Loader %1 instalado', e_project: 'no es un loader para este reparto de la flash (1.4.0 o posterior)',
         drop: 'Suelta aquí ficheros .bin o .zip', folder: 'Carpeta (opcional):', choose: 'Elegir ficheros', file: 'Fichero', size: 'Tamaño', date: 'Fecha',
         free: '%1 libres de %2', empty: 'No hay ficheros', down: 'Descargar', ren: 'Renombrar', del: 'Borrar', newname: 'Nombre nuevo (se admiten carpetas):',
         sure: '¿Borrar %1?', replace: '%1 ya existe. ¿Reemplazarlo?', done: 'hecho', error: 'Error',
         e_path: 'nombre no válido (.bin o .zip, hasta 3 carpetas)', e_exists: 'ya existe', e_space: 'no hay sitio en la tarjeta',
         e_content: 'no es una imagen de firmware', e_zip: 'el zip no tiene ningún .bin que el loader pueda leer', e_missing: 'no existe', e_write: 'no se pudo escribir en la tarjeta', e_net: 'conexión perdida' },
-  pt: { vtitle: 'Versões no GitHub', vhint: 'Releases dos repositórios do loader.ini (update_repo, repo_espectrum, repo_cpcesp, repo_mspx), descarregadas e verificadas pela placa.', vscan: 'Procurar versões', vall: 'Descarregar todas as novas', vsearching: 'A procurar...', vclock: 'Hora', vwaiting: 'em espera', vconnecting: 'a ligar...', vreceiving: 'a receber %1', vfound: '%1 versões, %2 novas', vnothing: '%1 versões, nenhuma nova', verr: 'erro', vnone: 'Nenhuma versão encontrada', vget: 'Descarregar', vinstall: 'Instalar', vagain: 'Outra vez', v_new: 'nova', v_on_card: 'no cartão', v_installed: 'instalada', v_older: 'anterior', vversion: 'Versão', vfile: 'Ficheiro', vfrom: 'Origem', vstatus: 'Estado', vdone: '%1 guardado', vloader: 'Loader %1 instalado. Arranca ao sair do ecrã WiFi.', e_sha256: 'o ficheiro não confere com o SHA-256 do GitHub', e_download: 'falhou a descarga', loader_t: 'Loader', network_t: 'App de rede',
+  pt: { vtitle: 'Versões no GitHub', vhint: 'Releases dos repositórios do loader.ini (update_repo, repo_espectrum, repo_cpcesp, repo_mspx), descarregadas e verificadas pela placa.', vscan: 'Procurar versões', vall: 'Descarregar todas as novas', vsearching: 'A procurar...', vclock: 'Hora', vwaiting: 'em espera', vconnecting: 'a ligar...', vreceiving: 'a receber %1', vfound: '%1 versões, %2 novas', vnothing: '%1 versões, nenhuma nova', verr: 'erro', vnone: 'Nenhuma versão encontrada', vget: 'Descarregar', vinstall: 'Instalar', vagain: 'Outra vez', v_new: 'nova', v_on_card: 'no cartão', v_installed: 'instalada', v_older: 'anterior', vversion: 'Versão', vfile: 'Ficheiro', vfrom: 'Origem', vstatus: 'Estado', vdone: '%1 guardado', e_sha256: 'o ficheiro não confere com o SHA-256 do GitHub', e_download: 'falhou a descarga', loader_t: 'Loader',
         board: 'placa %1', unknown: 'desconhecida',
         e_crc_net: 'o ficheiro chegou danificado (CRC32), envie de novo', e_crc_card: 'a cópia no cartão não confere (CRC32): erro do cartão, tente de novo', e_crc_zip: 'o ficheiro dentro do zip está danificado (CRC32)', verified: 'verificado',
         newentry: 'Nome novo dentro do zip (pastas permitidas):', inzip: '%1 ficheiros dentro', e_zipedit: 'não foi possível alterar o zip (nome repetido?)',
-        sys: 'Loader e app de rede', versions: 'Loader %1 · app de rede %2', syshint: 'loader-update-<versão>.bin ou network-<versão>.bin, das releases', sysbtn: 'Atualizar...', notapp: 'não é uma imagem do loader nem da app de rede', q_loader: 'Atualizar o loader de %1 para %2? Não desligue a placa até terminar.', q_network: 'Atualizar a app de rede de %1 para %2? A placa reinicia e volta em cerca de 20 segundos.', loaderdone: 'Loader atualizado para %1. Arranca ao sair do ecrã WiFi.', restarting: 'A instalar e a reiniciar...', networkdone: 'App de rede %1 instalada', e_project: 'não é uma imagem do loader nem da app de rede', e_flash: 'não foi possível gravar o loader: não desligue a placa e tente de novo',
+        sys: 'Atualização do loader', versions: 'Loader %1', syshint: 'loader-<versão>.bin, das releases', sysbtn: 'Atualizar...', notapp: 'não é uma imagem do loader', q_loader: 'Atualizar o loader de %1 para %2? A placa reinicia duas vezes e volta em cerca de um minuto. Não a desligue.', restarting: 'A instalar e a reiniciar...', networkdone: 'Loader %1 instalado', e_project: 'não é um loader para esta tabela de partições (1.4.0 ou posterior)',
         drop: 'Largue aqui ficheiros .bin ou .zip', folder: 'Pasta (opcional):', choose: 'Escolher ficheiros', file: 'Ficheiro', size: 'Tamanho', date: 'Data',
         free: '%1 livres de %2', empty: 'Não há ficheiros', down: 'Descarregar', ren: 'Renomear', del: 'Apagar', newname: 'Nome novo (pastas permitidas):',
         sure: 'Apagar %1?', replace: '%1 já existe. Substituir?', done: 'feito', error: 'Erro',
         e_path: 'nome inválido (.bin ou .zip, até 3 pastas)', e_exists: 'já existe', e_space: 'sem espaço no cartão',
         e_content: 'não é uma imagem de firmware', e_zip: 'o zip não tem nenhum .bin que o loader possa ler', e_missing: 'não existe', e_write: 'não foi possível escrever no cartão', e_net: 'ligação perdida' },
-  it: { vtitle: 'Versioni su GitHub', vhint: 'Release dei repository di loader.ini (update_repo, repo_espectrum, repo_cpcesp, repo_mspx), scaricate e verificate dalla scheda.', vscan: 'Cerca versioni', vall: 'Scarica tutte le nuove', vsearching: 'Ricerca...', vclock: 'Ora', vwaiting: 'in attesa', vconnecting: 'connessione...', vreceiving: 'ricezione %1', vfound: '%1 versioni, %2 nuove', vnothing: '%1 versioni, nessuna nuova', verr: 'errore', vnone: 'Nessuna versione trovata', vget: 'Scarica', vinstall: 'Installa', vagain: 'Di nuovo', v_new: 'nuova', v_on_card: 'sulla scheda', v_installed: 'installata', v_older: 'precedente', vversion: 'Versione', vfile: 'File', vfrom: 'Origine', vstatus: 'Stato', vdone: '%1 salvato', vloader: 'Loader %1 installato. Si avvia uscendo dalla schermata WiFi.', e_sha256: 'il file non coincide con il suo SHA-256 su GitHub', e_download: 'download non riuscito', loader_t: 'Loader', network_t: 'App di rete',
+  it: { vtitle: 'Versioni su GitHub', vhint: 'Release dei repository di loader.ini (update_repo, repo_espectrum, repo_cpcesp, repo_mspx), scaricate e verificate dalla scheda.', vscan: 'Cerca versioni', vall: 'Scarica tutte le nuove', vsearching: 'Ricerca...', vclock: 'Ora', vwaiting: 'in attesa', vconnecting: 'connessione...', vreceiving: 'ricezione %1', vfound: '%1 versioni, %2 nuove', vnothing: '%1 versioni, nessuna nuova', verr: 'errore', vnone: 'Nessuna versione trovata', vget: 'Scarica', vinstall: 'Installa', vagain: 'Di nuovo', v_new: 'nuova', v_on_card: 'sulla scheda', v_installed: 'installata', v_older: 'precedente', vversion: 'Versione', vfile: 'File', vfrom: 'Origine', vstatus: 'Stato', vdone: '%1 salvato', e_sha256: 'il file non coincide con il suo SHA-256 su GitHub', e_download: 'download non riuscito', loader_t: 'Loader',
         board: 'scheda %1', unknown: 'sconosciuta',
         e_crc_net: 'il file è arrivato danneggiato (CRC32), invialo di nuovo', e_crc_card: 'la copia sulla scheda non coincide (CRC32): errore della scheda, riprova', e_crc_zip: 'il file nello zip è danneggiato (CRC32)', verified: 'verificato',
         newentry: 'Nuovo nome nello zip (cartelle ammesse):', inzip: '%1 file all\'interno', e_zipedit: 'impossibile modificare lo zip (nome già usato?)',
-        sys: 'Loader e app di rete', versions: 'Loader %1 · app di rete %2', syshint: 'loader-update-<versione>.bin o network-<versione>.bin, dalle release', sysbtn: 'Aggiorna...', notapp: 'non è un\'immagine del loader o dell\'app di rete', q_loader: 'Aggiornare il loader da %1 a %2? Non spegnere la scheda finché non termina.', q_network: 'Aggiornare l\'app di rete da %1 a %2? La scheda si riavvia e torna in circa 20 secondi.', loaderdone: 'Loader aggiornato a %1. Si avvia uscendo dalla schermata WiFi.', restarting: 'Installazione e riavvio...', networkdone: 'App di rete %1 installata', e_project: 'non è un\'immagine del loader o dell\'app di rete', e_flash: 'impossibile scrivere il loader: non spegnere la scheda e riprova',
+        sys: 'Aggiornamento del loader', versions: 'Loader %1', syshint: 'loader-<versione>.bin, dalle release', sysbtn: 'Aggiorna...', notapp: 'non è un\'immagine del loader', q_loader: 'Aggiornare il loader da %1 a %2? La scheda si riavvia due volte e torna in circa un minuto. Non spegnerla.', restarting: 'Installazione e riavvio...', networkdone: 'Loader %1 installato', e_project: 'non è un loader per questa tabella delle partizioni (1.4.0 o successiva)',
         drop: 'Trascina qui file .bin o .zip', folder: 'Cartella (facoltativa):', choose: 'Scegli file', file: 'File', size: 'Dimensione', date: 'Data',
         free: '%1 liberi su %2', empty: 'Nessun file', down: 'Scarica', ren: 'Rinomina', del: 'Elimina', newname: 'Nuovo nome (cartelle ammesse):',
         sure: 'Eliminare %1?', replace: '%1 esiste già. Sostituirlo?', done: 'fatto', error: 'Errore',
         e_path: 'nome non valido (.bin o .zip, fino a 3 cartelle)', e_exists: 'esiste già', e_space: 'spazio insufficiente sulla scheda',
         e_content: 'non è un\'immagine firmware', e_zip: 'lo zip non contiene un .bin leggibile dal loader', e_missing: 'non trovato', e_write: 'impossibile scrivere sulla scheda', e_net: 'connessione persa' },
-  fr: { vtitle: 'Versions sur GitHub', vhint: 'Releases des dépôts de loader.ini (update_repo, repo_espectrum, repo_cpcesp, repo_mspx), téléchargées et vérifiées par la carte.', vscan: 'Chercher des versions', vall: 'Télécharger toutes les nouvelles', vsearching: 'Recherche...', vclock: 'Heure', vwaiting: 'en attente', vconnecting: 'connexion...', vreceiving: 'réception %1', vfound: '%1 versions, %2 nouvelles', vnothing: '%1 versions, aucune nouvelle', verr: 'erreur', vnone: 'Aucune version trouvée', vget: 'Télécharger', vinstall: 'Installer', vagain: 'À nouveau', v_new: 'nouvelle', v_on_card: 'sur la carte', v_installed: 'installée', v_older: 'plus ancienne', vversion: 'Version', vfile: 'Fichier', vfrom: 'Origine', vstatus: 'État', vdone: '%1 enregistré', vloader: 'Loader %1 installé. Il démarre en quittant l\'écran WiFi.', e_sha256: 'le fichier ne correspond pas à son SHA-256 sur GitHub', e_download: 'échec du téléchargement', loader_t: 'Loader', network_t: 'Appli réseau',
+  fr: { vtitle: 'Versions sur GitHub', vhint: 'Releases des dépôts de loader.ini (update_repo, repo_espectrum, repo_cpcesp, repo_mspx), téléchargées et vérifiées par la carte.', vscan: 'Chercher des versions', vall: 'Télécharger toutes les nouvelles', vsearching: 'Recherche...', vclock: 'Heure', vwaiting: 'en attente', vconnecting: 'connexion...', vreceiving: 'réception %1', vfound: '%1 versions, %2 nouvelles', vnothing: '%1 versions, aucune nouvelle', verr: 'erreur', vnone: 'Aucune version trouvée', vget: 'Télécharger', vinstall: 'Installer', vagain: 'À nouveau', v_new: 'nouvelle', v_on_card: 'sur la carte', v_installed: 'installée', v_older: 'plus ancienne', vversion: 'Version', vfile: 'Fichier', vfrom: 'Origine', vstatus: 'État', vdone: '%1 enregistré', e_sha256: 'le fichier ne correspond pas à son SHA-256 sur GitHub', e_download: 'échec du téléchargement', loader_t: 'Loader',
         board: 'carte %1', unknown: 'inconnue',
         e_crc_net: 'le fichier est arrivé abîmé (CRC32), renvoyez-le', e_crc_card: 'la copie sur la carte ne correspond pas (CRC32) : erreur de carte, réessayez', e_crc_zip: 'le fichier dans le zip est abîmé (CRC32)', verified: 'vérifié',
         newentry: 'Nouveau nom dans le zip (dossiers acceptés) :', inzip: '%1 fichiers à l\'intérieur', e_zipedit: 'impossible de modifier le zip (nom déjà pris ?)',
-        sys: 'Loader et appli réseau', versions: 'Loader %1 · appli réseau %2', syshint: 'loader-update-<version>.bin ou network-<version>.bin, depuis les releases', sysbtn: 'Mettre à jour...', notapp: 'pas une image du loader ni de l\'appli réseau', q_loader: 'Mettre à jour le loader de %1 à %2 ? Ne pas éteindre la carte avant la fin.', q_network: 'Mettre à jour l\'appli réseau de %1 à %2 ? La carte redémarre et revient dans 20 secondes environ.', loaderdone: 'Loader mis à jour : %1. Il démarre en quittant l\'écran WiFi.', restarting: 'Installation et redémarrage...', networkdone: 'Appli réseau %1 installée', e_project: 'pas une image du loader ni de l\'appli réseau', e_flash: 'écriture du loader impossible : ne pas éteindre la carte et réessayer',
+        sys: 'Mise à jour du loader', versions: 'Loader %1', syshint: 'loader-<version>.bin, des releases', sysbtn: 'Mettre à jour...', notapp: 'ce n\'est pas une image du loader', q_loader: 'Mettre à jour le loader de %1 vers %2 ? La carte redémarre deux fois et revient en une minute environ. Ne l\'éteignez pas.', restarting: 'Installation et redémarrage...', networkdone: 'Loader %1 installé', e_project: 'ce n\'est pas un loader pour cette table de partitions (1.4.0 ou plus)',
         drop: 'Déposez ici des fichiers .bin ou .zip', folder: 'Dossier (facultatif) :', choose: 'Choisir des fichiers', file: 'Fichier', size: 'Taille', date: 'Date',
         free: '%1 libres sur %2', empty: 'Aucun fichier', down: 'Télécharger', ren: 'Renommer', del: 'Supprimer', newname: 'Nouveau nom (dossiers acceptés) :',
         sure: 'Supprimer %1 ?', replace: '%1 existe déjà. Le remplacer ?', done: 'terminé', error: 'Erreur',
@@ -180,7 +180,7 @@ async function info() {
   document.documentElement.lang = i.lang;
   $('ver').textContent = 'v' + i.version;
   $('space').textContent = tr('free', size(i.free), size(i.total));
-  $('versions').textContent = tr('versions', i.loader || '?', i.version) + ' · ' + tr('board', i.board || L.unknown);
+  $('versions').textContent = tr('versions', i.version) + ' · ' + tr('board', i.board || L.unknown);
   return i;
 }
 
@@ -297,9 +297,8 @@ async function update(file) {
   const state = $('sysstate');
   state.textContent = ''; state.className = '';
   const d = await describe(file), now = await info();
-  const kind = d && { 'esp32-loader': 'loader', 'loader-network': 'network' }[d.project];
-  if (!kind) { state.textContent = L.error + ': ' + L.notapp; state.className = 'bad'; return; }
-  if (!confirm(tr('q_' + kind, kind === 'loader' ? (now.loader || '?') : now.version, d.version))) return;
+  if (!d || d.project !== 'esp32-loader') { state.textContent = L.error + ': ' + L.notapp; state.className = 'bad'; return; }
+  if (!confirm(tr('q_loader', now.version, d.version))) return;
   const crc = await fileCrc(file);
   const r = await new Promise(done => {
     const x = new XMLHttpRequest(), bar = el('progress');
@@ -307,16 +306,15 @@ async function update(file) {
     x.upload.onprogress = e => { if (e.lengthComputable) bar.value = e.loaded / e.total; };
     x.onload = () => { let j = {}; try { j = JSON.parse(x.responseText); } catch (e) {} done({ status: x.status, error: j.error }); };
     x.onerror = () => done({ status: 0, error: 'net' });
-    x.open('POST', '/api/system?mtime=' + Math.floor(file.lastModified / 1000) + '&crc=' + crc +
-           '&kind=' + kind + '&version=' + enc(d.version));
+    x.open('POST', '/api/system?mtime=' + Math.floor(file.lastModified / 1000) + '&crc=' + crc + '&version=' + enc(d.version));
     x.send(file);
   });
   if (r.status !== 200) { state.textContent = L.error + ': ' + (L['e_' + r.error] || r.status); state.className = 'bad'; return; }
-  if (kind === 'loader') { state.textContent = tr('loaderdone', d.version); info(); return; }
-  // the board goes through the loader, which installs the new app and starts it again
+  // the board restarts into the menu, which installs the new version through the emulator slot (two
+  // restarts) and comes back to the WiFi mode
   state.textContent = L.restarting;
   await new Promise(w => setTimeout(w, 8000));
-  for (let i = 0; i < 60; i++) {
+  for (let i = 0; i < 120; i++) {
     try {
       const n = await info();
       if (n.version === d.version) { state.textContent = tr('networkdone', d.version); list(); return; }
@@ -350,7 +348,7 @@ function showVersions(v) {
     link.href = 'https://github.com/' + o.repo + '/releases/tag/' + encodeURIComponent(o.tag);
     link.target = '_blank';
     from.append(link);
-    const a = el('td', undefined, 'a'), system = o.target === 'loader' || o.target === 'network';
+    const a = el('td', undefined, 'a'), system = o.target === 'loader';
     const b = el('button', system ? L.vinstall : o.state === 'new' ? L.vget : L.vagain);
     b.onclick = () => getVersion(o, b);
     a.append(b);
@@ -358,7 +356,7 @@ function showVersions(v) {
              el('td', L['v_' + o.state], 'st-' + o.state), a);
     table.append(r);
   }
-  const fresh = v.offers.filter(o => o.state === 'new' && o.target !== 'loader' && o.target !== 'network');
+  const fresh = v.offers.filter(o => o.state === 'new' && o.target !== 'loader');
   $('vall').hidden = !fresh.length;
   $('vall').onclick = async () => { for (const o of fresh) await getVersion(o, null); };
 }
@@ -402,17 +400,17 @@ async function getVersion(o, button) {
   state.className = '';
   try {
     const r = await api('POST', '/api/github/get?id=' + o.id, 600000);
-    if (r.done === 'network') { state.textContent = L.restarting; await waitBack(o.version); return; }
-    state.textContent = r.done === 'loader' ? tr('vloader', o.version) : tr('vdone', o.asset);
+    if (r.done === 'update') { state.textContent = L.restarting; await waitBack(o.version); return; }
+    state.textContent = tr('vdone', o.asset);
   } catch (e) { state.textContent = L.error + ': ' + e.message; state.className = 'bad'; }
   await scanVersions(true);
   refresh();
 }
 
-// the board restarts to install the network app; back when it answers with that version
+// the board restarts to install the new loader; back when it answers with that version
 async function waitBack(version) {
   await new Promise(w => setTimeout(w, 8000));
-  for (let i = 0; i < 60; i++) {
+  for (let i = 0; i < 120; i++) {
     try { const n = await info(); if (n.version === version) { $('vstate').textContent = tr('networkdone', version); return; } } catch (e) {}
     await new Promise(w => setTimeout(w, 2000));
   }
@@ -424,7 +422,7 @@ async function start() {
   emu = emulators[0].key;
   for (const k of ['drop', 'folder', 'file', 'size', 'date']) $('t_' + k).textContent = L[k];
   $('choose').textContent = L.choose;
-  titles = { loader: L.loader_t, network: L.network_t };
+  titles = { loader: L.loader_t };
   for (const e of emulators) titles[e.key] = e.title;
   $('t_vtitle').textContent = L.vtitle;
   $('t_vhint').textContent = L.vhint;

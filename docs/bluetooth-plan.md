@@ -133,6 +133,14 @@ From its public sources (1.4.15) and `sdkconfig.psram`:
 3. **Bluetooth in the network app**: without PSRAM, at most the web transfer, after phase 1.4;
    never during HTTPS.
 
+## State
+
+- 1.4.0 (branch `feature/1.4.0`): the one app without Bluetooth, the new partition table and the
+  update through the emulator slot are written and build (1008 KB, static RAM 39.4 KB, IRAM 104 of
+  128 KB). Not tried on a board yet.
+- Next: the PSRAM policy (`SPIRAM_USE_MALLOC`, the fix for chips before revision 3), then Bluetooth
+  with the buffers of BTstack and Bluepad32 reserved when it starts.
+
 ## Phases
 
 0. **Done** (1.3.2): buffers of fingerprints, copies and the settings check only while used
