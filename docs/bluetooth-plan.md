@@ -64,19 +64,41 @@ long; no `esp1`. An app cannot overwrite itself, so updating it needs `esp0` as 
 write the new app there, start it, copy it to `loader`, start `loader`; the emulator is flashed
 again at its next boot. The bootloader has to boot `esp0` if `loader` is incomplete (power cut).
 
-## Decided (2026-12-05) and open
+## Decided (2026-12-05)
 
 - The BTstack licence is accepted. One app for the menu and the network transfer.
-- Boards without PSRAM (some ESPectrum boards) keep working, without Bluetooth; Bluetooth is for
-  boards with PSRAM.
-- Proposed: two builds of the same sources and the same layout, `psram` (Bluetooth, PSRAM used for
-  the Bluetooth, WiFi and TLS memory) and `nopsram` (the one-app measurement above). One binary for
-  both cannot keep the static memory of the Bluetooth code in PSRAM (ESP-IDF 4.4 does not allow
-  `SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY` with `SPIRAM_IGNORE_NOTFOUND`), so boards without PSRAM
-  would pay for it. The `nopsram` build runs on any board; updates choose the build by the PSRAM
-  detected.
-- To measure first: ESP32 chips before revision 3 need `SPIRAM_CACHE_WORKAROUND` to use PSRAM
-  (off today), which adds code in flash and IRAM, where the `psram` build has little room.
+- **One binary for every board**, which decides at start-up:
+  - no PSRAM (some ESPectrum boards): Bluetooth is never started and its memory goes back to the
+    heap at once (`esp_bt_mem_release(ESP_BT_MODE_BTDM)`: the 56 KB kept for the controller and the
+    static memory of its libraries); everything else works as today;
+  - PSRAM: Bluetooth on, with the memory of BTstack and Bluepad32 taken from PSRAM.
+- The PSRAM fix for ESP32 chips before revision 3 (`SPIRAM_CACHE_WORKAROUND`) is how the code is
+  compiled, not something chosen at start-up: the binary is built with it and runs on every
+  revision (the boards at hand are revision 1). Revision 3 chips only carry code a bit bigger.
+
+Measured for that binary (menu + network, PSRAM fix, Bluetooth controller of ESP-IDF linked; BTstack
+and Bluepad32 not yet, about 310 KB more of flash and no IRAM):
+
+| build | binary | IRAM (of 128 KB) |
+|---|---|---|
+| one app | 1009 KB | 110 KB |
+| + PSRAM fix (libc in IRAM, the default) | 1063 KB | 125 KB |
+| + PSRAM fix with libc in flash, BT controller, WiFi code in flash | 1210 KB | 129.7 KB: no room |
+| + FreeRTOS and ring buffer non-ISR functions in flash, FabGL drawing out of IRAM | 1212 KB | **106 KB** |
+
+What makes it fit:
+- `SPIRAM_CACHE_LIB*_IN_IRAM=n` (the libc of the PSRAM fix in flash): 15 KB of IRAM.
+- `ESP32_WIFI_IRAM_OPT=n`, `ESP32_WIFI_RX_IRAM_OPT=n`, `LWIP_IRAM_OPTIMIZATION=n`: WiFi a bit slower.
+- `FREERTOS_PLACE_FUNCTIONS_INTO_FLASH=y`, `RINGBUF_PLACE_FUNCTIONS_INTO_FLASH=y`.
+- A FabGL patch: `vgacontroller.cpp` and `displaycontroller.cpp` without `IRAM_ATTR` (16 KB). The
+  64 colour controller registers its interrupt without `ESP_INTR_FLAG_IRAM`, so it never runs
+  while the flash is being written and its code does not need to be in IRAM.
+
+Still to do for boards without PSRAM to lose nothing: the big static buffers of BTstack and
+Bluepad32 (`hci_ringbuffer_storage`, `g_devices`...) allocated when Bluetooth starts, by patch.
+
+Not measured yet (needs the boards): the free memory with PSRAM while WiFi, HTTPS and Bluetooth run
+together; if it is not enough, Bluetooth stops in the WiFi mode.
 
 ## Decisions to take first
 
