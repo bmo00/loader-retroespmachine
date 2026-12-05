@@ -76,12 +76,12 @@ again at its next boot. The bootloader has to boot `esp0` if `loader` is incompl
    - a) loader 832 KB and `esp1` 1024 KB: Bluetooth in the loader only; the network app (951 KB
      today) must stay under 1024 KB.
    - b) one app for the menu and the network transfer (and Bluetooth) in 1856 KB, without `esp1`:
-     the shared code (FabGL, screens, card, settings) once instead of twice, about 1.46 MB in all.
+     the shared code (FabGL, screens, card, settings) once instead of twice (table above).
      The modes still restart into a clean memory, as W does today. Emulators can no longer update
      themselves into `esp1` (the big ones do not fit there today anyway).
    Either one changes the partition table: boards need the full image flashed once over USB.
-3. **Bluetooth in the network app**: only after phase 1.4, or with Bluetooth stopped while a
-   transfer or a search runs.
+3. **Bluetooth in the network app**: without PSRAM, at most the web transfer, after phase 1.4;
+   never during HTTPS.
 
 ## Phases
 
@@ -96,7 +96,8 @@ again at its next boot. The bootloader has to boot `esp0` if `loader` is incompl
    4. Screen without a frame buffer: lines drawn while they are sent (FabGL VGADirectController)
       from a compact screen (a 1 bit layer with a colour pair per cell, as the Spectrum does, plus a
       small 64 colour layer for the logo and the artwork). About 65-85 KB less: room for Bluetooth
-      with WiFi and HTTPS. The biggest step: a prototype first, measuring the time per line.
+      with the web transfer (not with HTTPS). The biggest step: a prototype first, measuring the
+      time per line.
 2. **Flash layout** as decided (2), with the way to move to it (README, full image once, the loader
    refusing updates over WiFi built for the other layout).
 3. **Bluetooth in the menu**: Bluepad32 4.2.0 and BTstack as components with the configuration
