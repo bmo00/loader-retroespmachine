@@ -64,6 +64,20 @@ long; no `esp1`. An app cannot overwrite itself, so updating it needs `esp0` as 
 write the new app there, start it, copy it to `loader`, start `loader`; the emulator is flashed
 again at its next boot. The bootloader has to boot `esp0` if `loader` is incomplete (power cut).
 
+## Decided (2026-12-05) and open
+
+- The BTstack licence is accepted. One app for the menu and the network transfer.
+- Boards without PSRAM (some ESPectrum boards) keep working, without Bluetooth; Bluetooth is for
+  boards with PSRAM.
+- Proposed: two builds of the same sources and the same layout, `psram` (Bluetooth, PSRAM used for
+  the Bluetooth, WiFi and TLS memory) and `nopsram` (the one-app measurement above). One binary for
+  both cannot keep the static memory of the Bluetooth code in PSRAM (ESP-IDF 4.4 does not allow
+  `SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY` with `SPIRAM_IGNORE_NOTFOUND`), so boards without PSRAM
+  would pay for it. The `nopsram` build runs on any board; updates choose the build by the PSRAM
+  detected.
+- To measure first: ESP32 chips before revision 3 need `SPIRAM_CACHE_WORKAROUND` to use PSRAM
+  (off today), which adds code in flash and IRAM, where the `psram` build has little room.
+
 ## Decisions to take first
 
 1. **Licence.** Bluepad32 is Apache 2.0, but BTstack (BlueKitchen) allows redistribution "solely
