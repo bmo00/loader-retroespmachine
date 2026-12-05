@@ -1,5 +1,5 @@
 {
-  "_comment": "Limits checked by tools/check_sizes.py in CI. One app holds the menu and the WiFi mode: its static RAM is what HTTPS shares with the 64 colour screen (keep it low; in the menu the WiFi code gives about 17 KB back to the heap, net_given_back is the least expected, and the Bluetooth libraries about 10 KB more where Bluetooth is not started), and its IRAM (128 KB in all) holds the Bluetooth controller (docs/bluetooth-plan.md). Raise a limit only on purpose.",
+  "_comment": "Limits checked by tools/check_sizes.py in CI. One app holds the menu and the WiFi mode: its static RAM is what HTTPS shares with the 64 colour screen (keep it low; in the menu the WiFi code gives about 17 KB back to the heap, net_given_back is the least expected, and the Bluetooth libraries about 10 KB more where Bluetooth is not started), and its IRAM (128 KB in all) holds the Bluetooth controller (docs/technical.md, Memory). Raise a limit only on purpose.",
   "loader": {
     "bin": 1480000,
     "dram": 57000,

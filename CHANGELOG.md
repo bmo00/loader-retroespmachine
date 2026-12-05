@@ -49,8 +49,7 @@ The card stays as it is.
 ### Internal
 - The log says every 5 seconds, when it changed, how many keys each PS/2 port delivered and how many
   came from a joystick: to find why a joystick adapter does not reach the menu on some boards.
-- CI checks the IRAM used too, which has to leave room for the Bluetooth controller
-  (`docs/bluetooth-plan.md`).
+- CI checks the IRAM used too, which has to leave room for the Bluetooth controller.
 
 ## [1.3.1] - 2026-12-04
 
