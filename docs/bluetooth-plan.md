@@ -28,7 +28,7 @@ network app has 80 KB free when ready and about 10 KB at the lowest point of an 
 So Bluetooth takes about 93 KB before it runs (56 reserved + 37 static) plus what it allocates while
 running (task stacks, connections): about 110 KB in all.
 - Loader: possible on boards without PSRAM only with less memory for the screen (phase 1).
-- Network app: not together with WiFi and HTTPS unless the screen stops needing a frame buffer
+- Network app: not together with WiFi and HTTPS; with the web transfer only if the screen stops needing a frame buffer
   (phase 1.4).
 
 The BTstack options that matter (from the generic ESP32 port configuration, which enables mesh,
