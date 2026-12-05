@@ -100,6 +100,20 @@ Bluepad32 (`hci_ringbuffer_storage`, `g_devices`...) allocated when Bluetooth st
 Not measured yet (needs the boards): the free memory with PSRAM while WiFi, HTTPS and Bluetooth run
 together; if it is not enough, Bluetooth stops in the WiFi mode.
 
+## What ESPectrum does to save memory, and what is taken from it
+
+From its public sources (1.4.15) and `sdkconfig.psram`:
+
+| ESPectrum | Here |
+|---|---|
+| `SPIRAM_USE_MALLOC`, allocations over 16 KB go to PSRAM by themselves, 32 KB kept internal, WiFi and lwIP buffers in PSRAM when there is one, `SPIRAM_IGNORE_NOTFOUND` | taken: the one binary uses PSRAM without code of its own for it (TLS buffers, zip window, BTstack) |
+| PSRAM on revision 1 chips without `SPIRAM_CACHE_WORKAROUND` | not taken for now: the fix costs 55 KB of flash, which there is room for, and no IRAM with its libc in flash |
+| `FREERTOS_PLACE_FUNCTIONS_INTO_FLASH` | taken (8 KB of IRAM) |
+| Buffers in the IRAM left over (`MALLOC_CAP_32BIT`: 36 KB for saved screen areas, audio) | kept in mind: 22 KB of IRAM stay free, usable for data read as 32 bit words |
+| Big blocks reserved once at start and in pieces (frame buffer line by line, memory pages of 16 KB) | FabGL already reserves the frame buffer in pieces; TLS keeps its buffers for the whole connection |
+| Buffers only while they are used, tables in flash | done in 1.2.0 and 1.3.2 (static RAM of the loader 13.3 KB) |
+| No Arduino core, assertions off, small system task stacks | to measure: FabGL here needs Arduino.h; lwIP with IPv6 only because of Arduino |
+
 ## Decisions to take first
 
 1. **Licence.** Bluepad32 is Apache 2.0, but BTstack (BlueKitchen) allows redistribution "solely
