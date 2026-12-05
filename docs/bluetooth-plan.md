@@ -159,6 +159,11 @@ From its public sources (1.4.15) and `sdkconfig.psram`:
   controller, PHY and coexistence libraries reference nothing in them. The screen and settings of
   the WiFi mode are made when it starts. Static RAM left in the menu: 37.5 KB with Bluetooth, 30.1 KB
   without (it was 39.4 KB before Bluetooth).
+- Bluetooth keyboard (3 devices in Bluepad32: two pads and a keyboard; HID reports to FabGL keys in
+  `main/input.cpp`, the changes between reports in `main/hid.cpp`, tested), battery and a short
+  buzz on connection, the mark at the foot. Where Bluetooth does not start, the .bss of BTstack and
+  Bluepad32 goes to the heap too: static RAM left in the menu 38.2 KB with Bluetooth, 24.9 KB
+  without.
 - Next: try it on the boards (free memory in the log when a pad connects; a pad paired in the
   loader working in ESPectrum and back).
 

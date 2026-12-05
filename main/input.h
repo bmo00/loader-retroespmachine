@@ -28,5 +28,8 @@ bool inputPadLast();
 // a keyboard that does not go through the PS/2 ports (the ZX membrane) was used
 void inputKeyboardUsed();
 
-// a source other than PS/2 (Bluetooth later) reports a button of pad 0 or 1
+// a source other than PS/2 (Bluetooth) reports a button of pad 0 or 1
 void inputPadButton(int pad, PadButton b, bool down);
+// a Bluetooth keyboard sent a report (hid.h): its keys go to the screens as those of a PS/2 one;
+// count 0 lets every key go
+void inputHidKeys(uint8_t modifiers, const uint8_t * keys, int count);

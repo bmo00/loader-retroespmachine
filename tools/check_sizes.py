@@ -22,13 +22,13 @@ def memory(map_file):
 
 def given_back(map_file):
     """static RAM the menu gives to the heap: the WiFi code grouped by main/linker.lf (main/netmem.cpp)
-    and the Bluetooth libraries where Bluetooth does not start"""
+    and, where Bluetooth does not start, the libraries of its controller and host"""
     text = open(map_file).read()
-    syms = {k: int(v, 16) for v, k in re.findall(r"(0x[0-9a-f]+)\s+_(loader_\w+|bt_\w+?) = ABSOLUTE", text)}
+    syms = {k: int(v, 16) for v, k in re.findall(r"(0x[0-9a-f]+)\s+_(loader_\w+|loaderbt_\w+|bt_\w+?) = ABSOLUTE", text)}
     def total(prefix):
         return sum(syms[n + "_end"] - syms[n + "_start"] for n in {k[:-6] for k in syms if k.endswith("_start") and k.startswith(prefix)}
                    if n + "_end" in syms)
-    return total("loader_"), total("bt_")
+    return total("loader_"), total("bt_") + total("loaderbt_")
 
 
 def released():

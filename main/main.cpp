@@ -9,6 +9,7 @@
 //            /.loader/settings/<emulator>/...      settings saved for each firmware
 //            /.loader/cache/                      fingerprints and compatibility
 //            /.loader/update.bin                  a new version of the loader, installed at start-up
+#include "esp_heap_caps.h"
 #include "netmem.h"
 #include "bt.h"
 #include <stdio.h>
@@ -300,7 +301,7 @@ extern "C" void app_main() {
   int64_t lastKey = nowMs();  // for the screen saver
   int64_t activityAt = nowMs() + 5000;  // the PS/2 ports in the log
   int loggedKeys[2] = { -1, -1 };
-  int btLogged = -1;  // Bluetooth changes in the log
+  int btLogged = -1, btState = -1;  // Bluetooth changes in the log and at the foot
   for (;;) {
     bool down = false;
     // fingerprints are computed in small steps while no key is waiting
@@ -328,8 +329,25 @@ extern "C" void app_main() {
       btLogged = bluetoothRevision();
       BtPad pads[BT_PADS_MAX];
       int n = bluetoothPads(pads), on = 0;
-      for (int i = 0; i < n; ++i) if (pads[i].seat >= 0) { ++on; LOG("Bluetooth pad %d: %s", pads[i].seat + 1, pads[i].name); }
-      LOG("Bluetooth status %d, %d pads paired, %d connected, %u bytes free", (int) bluetoothStatus(), n, on, (unsigned) esp_get_free_heap_size());
+      for (int i = 0; i < n; ++i) on += pads[i].seat >= 0;
+      BtStatus st = bluetoothStatus();
+      int mark = st == BT_ON || st == BT_STARTING ? (bluetoothPairingLeft() > 0 ? 2 : 1) : 0;
+      int state = (int) st * 10000 + mark * 1000 + n * 10 + on;  // what the log says, not the batteries
+      if (state != btState) {
+        btState = state;
+        for (int i = 0; i < n; ++i)
+          if (pads[i].seat >= 0) LOG("Bluetooth %s %s: %s", pads[i].keyboard ? "keyboard" : "pad",
+                                     pads[i].keyboard ? "" : std::to_string(pads[i].seat + 1).c_str(), pads[i].name);
+        LOG("Bluetooth status %d%s, %d paired, %d connected, %u bytes free, largest block %u", (int) st,
+            mark == 2 ? " (pairing)" : "", n, on, (unsigned) esp_get_free_heap_size(),
+            (unsigned) heap_caps_get_largest_free_block(MALLOC_CAP_8BIT));
+      }
+      // the mark at the foot of the menu
+      if (mark != ui.btMark || on != ui.btConnected) {
+        ui.btMark = mark;
+        ui.btConnected = on;
+        ui.menu(list, ver, sel, loaded, countdown, true);
+      }
     }
     if (arrowUntil && nowMs() >= arrowUntil) { arrowUntil = 0; ui.versionArrows(-1); }
     if (k != fabgl::VK_NONE) lastKey = nowMs();

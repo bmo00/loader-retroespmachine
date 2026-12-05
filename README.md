@@ -291,28 +291,32 @@ away from the second port.
 #### Bluetooth controllers (B)
 On boards with PSRAM, Bluetooth pads work in the menu (classic Bluetooth and BLE: Xbox, DualShock,
 DualSense, Switch, 8BitDo and the others [Bluepad32](https://github.com/ricardoquesada/bluepad32)
-supports), two at a time. **B**, or the last row of the options, opens their screen:
+supports), two at a time, and a Bluetooth keyboard, whose keys do what those of a PS/2 one do. **B**, or the last row of the options, opens their screen:
 
 | Row | ENTER |
 |---|---|
 | Bluetooth | on or off (`bluetooth` in `loader.ini`); the menu restarts to apply it |
 | Share the pairings with ESPectrum | on or off (`bluetooth_share`), see below |
 | Pair a new controller | for 60 seconds any pad in pairing mode is accepted and remembered |
-| each pad paired (up to 4), with *connected (1)* or *(2)*, or *not connected* | forget it (asks first): it is disconnected and its keys deleted |
+| each pad or keyboard paired (up to 4 in all): its icon, name and *connected (1)* or *(2)* (the pad number; a keyboard has none) with its battery when the device tells it, or *not connected* | forget it (asks first): it is disconnected and its keys deleted |
 
-A pad that was paired connects by itself when it is turned on; any other one is ignored outside the
-pairing. Its buttons do what those of a DB9 joystick do: D-pad or left stick the arrows, A (the
+A device that was paired connects by itself when it is turned on; any other one is ignored outside
+the pairing, which goes on in the menu after leaving the screen until a device is paired or the 60
+seconds end. A pad shows its number on its lights and buzzes briefly when it connects.
+
+At the foot of the menu, left of the version, the Bluetooth mark: grey when it is on, cyan with the
+number of devices connected, amber while pairing. Its buttons do what those of a DB9 joystick do: D-pad or left stick the arrows, A (the
 lower button) and X ENTER, B (the right one) and Y ESC, START the options, SELECT the WiFi transfer, CAPTURE a
 screenshot. Before an emulator is flashed or started the pads are disconnected and the radio stops,
 so they are free for the emulator.
 
 **Shared with ESPectrum 1.5**, which uses the same Bluetooth software (Bluepad32 4.2.0, BTstack
 1.6.2): the board has one Bluetooth address, so the key of a pad serves both. When ESPectrum is
-booted it gets the pairings of the loader (a pad forgotten in the loader is forgotten there too; its
-Bluetooth keyboard is left alone) and its free *Joystick 1* and *Joystick 2* slots take those pads,
-newest first; slots of pads no longer paired are freed. When the loader starts after ESPectrum ran,
-it takes the pairings ESPectrum has then (the 4 newest pads, without the keyboard), so a pad paired
-in ESPectrum works in the menu too, listed by its address until it connects. Bluetooth itself is
+booted it gets the pairings of the loader (a pad or keyboard forgotten in the loader is forgotten
+there too) and its free *Joystick 1*, *Joystick 2* and *Keyboard* slots take those
+devices, newest first; slots of devices no longer paired are freed. When the loader starts after
+ESPectrum ran, it takes the pairings ESPectrum has then (the 4 newest devices), so one paired in
+ESPectrum works in the menu too, listed by its address until it connects. Bluetooth itself is
 not turned on in ESPectrum: that stays its own setting.
 
 Boards without PSRAM (some ESPectrum boards) run the same binary: Bluetooth is never started there

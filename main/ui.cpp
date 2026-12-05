@@ -514,10 +514,16 @@ void Ui::bluetooth(Config & c) {
     } else {
       BtPad const & p = list[i - FIRST_PAD];
       bool on = p.seat >= 0;
-      box(28, y + 1, 7, 7, on ? GREEN : BLACK, on ? GREEN : GREY);
+      if (p.keyboard) keyboardMark(26, y + 1);
+      else padMark(28, y);
       text(44, y + 1, p.name, on ? WHITE : GREY, true);
-      std::string t = on ? std::string(tr(S_BT_CONNECTED)) + " (" + std::to_string(p.seat + 1) + ")" : std::string(tr(S_BT_NOT_CONNECTED));
-      text(300 - textChars(t) * 6, y + 1, t, on ? GREEN : GREY, true);
+      // state at the right: connected (with the pad number), its battery when known
+      std::string t = !on ? std::string(tr(S_BT_NOT_CONNECTED))
+                    : p.seat == BT_SEAT_KEYBOARD ? std::string(tr(S_BT_CONNECTED))
+                    : std::string(tr(S_BT_CONNECTED)) + " (" + std::to_string(p.seat + 1) + ")";
+      int tx = 300 - textChars(t) * 6;
+      if (on && p.battery >= 0) { tx -= 16; batteryMark(289, y + 1, p.battery); }
+      text(tx, y + 1, t, on ? GREEN : GREY, true);
     }
   };
   // what is going on, and the keys of the row
@@ -560,7 +566,8 @@ void Ui::bluetooth(Config & c) {
     int was = sel, rows = FIRST_PAD + count;
     if (k == fabgl::VK_UP) sel = (sel + rows - 1) % rows;
     else if (k == fabgl::VK_DOWN) sel = (sel + 1) % rows;
-    else if (k == fabgl::VK_ESCAPE || k == fabgl::VK_b || k == fabgl::VK_B) { bluetoothPair(false); return; }
+    // a pairing goes on in the menu until it ends (the mark at the foot says so)
+    else if (k == fabgl::VK_ESCAPE || k == fabgl::VK_b || k == fabgl::VK_B) return;
     else if (k == fabgl::VK_RETURN || k == fabgl::VK_KP_ENTER || k == fabgl::VK_SPACE) {
       if (sel == ENABLE && status != BT_NO_PSRAM) {
         // on or off for good needs its memory back, or kept: saved, and the menu starts again

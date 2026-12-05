@@ -252,6 +252,22 @@ void Screen::keyboardMark(int x, int y) {
   box(x + 3, y + 5, 6, 1, GREY, GREY, 0);  // space bar
 }
 
+// the Bluetooth rune, 7x9
+void Screen::bluetoothMark(int x, int y, RGB888 color) {
+  static const uint8_t ROWS[9] = { 0x08, 0x0C, 0x2A, 0x1C, 0x08, 0x1C, 0x2A, 0x0C, 0x08 };  // bit 6 is x
+  for (int r = 0; r < 9; ++r)
+    for (int c = 0; c < 7; ++c) if (ROWS[r] >> (6 - c) & 1) box(x + c, y + r, 1, 1, color, color, 0);
+}
+
+// 11x6 battery: frame, tip, fill in steps of 10 %
+void Screen::batteryMark(int x, int y, int percent) {
+  RGB888 c = percent <= 20 ? RED : percent <= 40 ? AMBER : GREEN;
+  box(x, y, 10, 6, BLACK, GREY);
+  box(x + 10, y + 2, 1, 2, GREY, GREY, 0);
+  int w = (percent * 8 + 50) / 100;
+  if (w > 0) box(x + 1, y + 1, w, 4, c, c, 0);
+}
+
 void Screen::foot() {
   const RGB888 stripes[4] = { RED, YELLOW, GREEN, CYAN };
   box(0, 214, 320, 26, BLACK, BLACK, 0);
@@ -264,5 +280,13 @@ void Screen::foot() {
   text(38, 230, VIDEO_INFO[mode].name, GREY, true);
   text(318 - 19 * 6, 230, "retroespmachine.com", CYAN, true);
   std::string v = std::string("v") + esp_ota_get_app_description()->version;
-  text(318 - (int) v.size() * 6, 220, v, GREY, true);
+  int vx = 318 - (int) v.size() * 6;
+  text(vx, 220, v, GREY, true);
+  if (btMark) {
+    // grey: on, nothing connected; cyan with the count: connected; amber: pairing
+    RGB888 c = btMark == 2 ? AMBER : btConnected ? CYAN : GREY;
+    int x = vx - 6 - (btConnected ? 7 : 0) - 7;
+    bluetoothMark(x, 219, c);
+    if (btConnected) text(x + 9, 220, std::to_string(btConnected), c, true);
+  }
 }

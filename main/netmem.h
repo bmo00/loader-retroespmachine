@@ -8,3 +8,5 @@
 
 // returns the bytes given to the heap
 size_t netMemoryRelease();
+// the same for the static memory of BTstack and Bluepad32, where Bluetooth does not start (bt.cpp)
+size_t btHostMemoryRelease();

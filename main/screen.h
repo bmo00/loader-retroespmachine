@@ -35,8 +35,13 @@ public:
   std::string board;      // short name of the board, empty if unknown
   int pads = 0;           // joysticks seen (input.h): a mark for each one
   bool keyboard = false;  // PS/2 keyboard found (input.h): its mark before the joysticks
+  // Bluetooth (bt.h) at the left of the version: 0 not shown, 1 on, 2 pairing; and how many of
+  // its pads and keyboard are connected
+  int btMark = 0, btConnected = 0;
   void padMark(int x, int y);
   void keyboardMark(int x, int y);
+  void bluetoothMark(int x, int y, RGB888 color);  // 7x9
+  void batteryMark(int x, int y, int percent);     // 11x6
 
 protected:
   const char * tr(Str s);

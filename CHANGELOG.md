@@ -11,12 +11,19 @@ The card stays as it is.
   or off, pairs a pad (60 seconds), lists the pads paired with their state and forgets one. Paired
   pads connect by themselves; others are ignored outside the pairing. The pads are let go before an
   emulator is flashed or started. `bluetooth=` in `loader.ini`.
+- **Bluetooth keyboard** in the menu, besides the two pads; its keys do what those of a PS/2 one do.
+- The Bluetooth screen shows an icon for each pad or keyboard and its **battery** when the device
+  tells it; a pad shows its number on its lights and **buzzes briefly** when it connects.
+- **Bluetooth mark at the foot** of the menu, left of the version: on, the number of devices
+  connected, or pairing (a pairing goes on in the menu after leaving the Bluetooth screen).
 - **Pairings shared with ESPectrum 1.5** (same Bluepad32 and BTstack): ESPectrum gets the pads paired
-  in the loader when it is booted, with its free joystick slots set to them, and the loader takes
+  in the loader when it is booted, with its free joystick and keyboard slots set to them, and the loader takes
   the ones paired in ESPectrum when it comes back. `bluetooth_share=` in `loader.ini`, and a row in
   the Bluetooth screen.
 - One binary for every board: without PSRAM Bluetooth is never started and its memory goes back to
   the heap; with PSRAM, big allocations (TLS, zip window, WiFi buffers) go there by themselves.
+- Where Bluetooth does not start (no PSRAM, turned off, WiFi mode), the static memory of BTstack and
+  Bluepad32 goes to the heap too: about 6 KB more.
 - About 18 KB more free memory in the menu: the static memory of the WiFi code (lwIP, WiFi driver,
   mDNS, WPA, the GitHub download buffer) goes to the heap there, since the menu never starts WiFi;
   the screen and settings of the WiFi mode are only made when it starts.

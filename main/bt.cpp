@@ -2,7 +2,9 @@
 #include "pad.h"
 #include "btshare.h"
 #include "logger.h"
+#include "netmem.h"
 #include <vector>
+#include <initializer_list>
 #include <string>
 #include <atomic>
 #include <string.h>
@@ -23,31 +25,39 @@ extern "C" {
 #include "btstack_port_esp32.h"
 }
 
-// input.h (not included: FabGL and BTstack headers in one file): a button of pad 0 or 1
+// input.h (not included: FabGL and BTstack headers in one file): a button of pad 0 or 1, the keys
+// of a Bluetooth keyboard
 void inputPadButton(int pad, PadButton b, bool down);
+void inputHidKeys(uint8_t modifiers, const uint8_t * keys, int count);
 
 // the values btPadMask (pad.h) is written for
 static_assert(DPAD_UP == 1 && DPAD_DOWN == 2 && DPAD_RIGHT == 4 && DPAD_LEFT == 8, "D-pad bits of Bluepad32");
 static_assert(BUTTON_A == 1 && BUTTON_B == 2 && BUTTON_X == 4 && BUTTON_Y == 8, "button bits of Bluepad32");
 static_assert(MISC_BUTTON_SELECT == 2 && MISC_BUTTON_START == 4 && MISC_BUTTON_CAPTURE == 8, "misc bits of Bluepad32");
-static_assert(CONFIG_BLUEPAD32_MAX_DEVICES == 2, "pads 1 and 2");
+static_assert(CONFIG_BLUEPAD32_MAX_DEVICES == 3, "pads 1 and 2 and a keyboard");
+static const int DEVICES = CONFIG_BLUEPAD32_MAX_DEVICES;
 
 #define BT_PARTITION "ldrnvs"   // also in the patches of BTstack and Bluepad32
 #define BT_NAMESPACE "loader"
 #define BT_KEY "btpads"
 static const int PAIR_SECONDS = 60;
 static const uint32_t GUARD = 0x42544F4Eu;
+static size_t releasedHost = 0;  // static memory of BTstack and Bluepad32 given to the heap
 
 // set while Bluetooth runs: found again after a crash, the next start leaves Bluetooth off, so a
 // fault in it cannot keep the menu from starting
 static RTC_NOINIT_ATTR uint32_t guard;
 
-struct Saved { uint8_t addr[6]; char name[BT_NAME_CHARS + 1]; };
+struct Saved { uint8_t addr[6]; char name[BT_NAME_CHARS + 1]; uint8_t keyboard; };
 static Saved known[BT_PADS_MAX];
 static int knownCount = 0;
-static int seatOf[BT_PADS_MAX];    // of known[i]: 0, 1 or -1
-static uint16_t held[2];            // buttons down of each seat (PadButton bits)
-static SemaphoreHandle_t lock;      // known, knownCount, seatOf
+static int seatOf[BT_PADS_MAX];     // of known[i]: pad 0 or 1, BT_SEAT_KEYBOARD, -1 not connected
+static int batteryOf[BT_PADS_MAX];  // of known[i]: percent, -1 not known
+static SemaphoreHandle_t lock;      // known, knownCount, seatOf, batteryOf
+// in the task of BTstack, by device of Bluepad32
+static int deviceSeat[DEVICES];      // as seatOf, -1 none
+static uint8_t deviceBattery[DEVICES];  // last value reported (0: not available)
+static uint16_t held[2];             // buttons down of each pad (PadButton bits)
 static std::atomic<int> status(BT_OFF), revision(0);
 static std::atomic<uint32_t> pairUntil(0);  // seconds since start-up; 0: not pairing
 static std::atomic<bool> loopReady(false), stopped(false);
@@ -116,8 +126,8 @@ static void readSide(const char * part, Side & side) {
   nvs_close(h);
 }
 
-// the records of one side become these, except those of the address keep (ESPectrum's keyboard)
-static bool writeSide(const char * part, Side const & side, const uint8_t * keep) {
+// the records of one side become these
+static bool writeSide(const char * part, Side const & side) {
   std::vector<std::string> keys;
   for (nvs_iterator_t it = nvs_entry_find(part, BTSTACK_NAMESPACE, NVS_TYPE_BLOB); it; it = nvs_entry_next(it)) {
     nvs_entry_info_t info;
@@ -126,29 +136,15 @@ static bool writeSide(const char * part, Side const & side, const uint8_t * keep
   }
   nvs_handle_t h;
   if (nvs_open_from_partition(part, BTSTACK_NAMESPACE, NVS_READWRITE, &h) != ESP_OK) return false;
-  bool used[2][256] = {};
   esp_err_t e = ESP_OK;
   for (auto const & key : keys) {
     char kind;
     int index;
-    if (!btTagKey(key.c_str(), kind, index)) continue;
-    if (keep) {
-      uint8_t buf[BT_LE_ENTRY_SIZE];
-      size_t size = sizeof(buf);
-      BtRecord r;
-      if (nvs_get_blob(h, key.c_str(), buf, &size) == ESP_OK && btRecord(kind, buf, size, r) && !memcmp(r.addr, keep, 6)) {
-        used[kind == 'D'][index] = true;
-        continue;
-      }
-    }
-    nvs_erase_key(h, key.c_str());
+    if (btTagKey(key.c_str(), kind, index)) nvs_erase_key(h, key.c_str());
   }
-  for (auto const & r : side.records) {
-    int index = 0;
-    while (used[r.kind == 'D'][index]) ++index;
-    used[r.kind == 'D'][index] = true;
-    if (e == ESP_OK) e = nvs_set_blob(h, btKeyName(r.kind, index).c_str(), r.data.data(), r.data.size());
-  }
+  int next[2] = { 0, 0 };
+  for (auto const & r : side.records)
+    if (e == ESP_OK) e = nvs_set_blob(h, btKeyName(r.kind, next[r.kind == 'D']++).c_str(), r.data.data(), r.data.size());
   for (int k = 0; k < 2; ++k)
     if (side.hasSm[k] && e == ESP_OK) e = nvs_set_blob(h, SM_KEYS[k], side.sm[k], BT_SM_KEY_SIZE);
   if (e == ESP_OK) e = nvs_commit(h);
@@ -181,42 +177,39 @@ static bool shared() {
 }
 
 // the keyboard ESPectrum keeps for itself
-static bool espectrumKeyboard(const char * space, uint8_t addr[6], std::string * text = nullptr) {
+static bool espectrumKeyboard(const char * space, uint8_t addr[6]) {
   nvs_handle_t h;
   if (nvs_open_from_partition("nvs", space, NVS_READONLY, &h) != ESP_OK) return false;
   std::string t = readText(h, "btKbdMAC");
   nvs_close(h);
-  if (text) *text = t;
   return btMacParse(t, addr);
 }
 
 void bluetoothShareToEspectrum(const char * space) {
   if (nvs_flash_init_partition(BT_PARTITION) != ESP_OK || nvs_flash_init_partition("nvs") != ESP_OK) return;
-  Side loader;
-  readSide(BT_PARTITION, loader);
-  uint8_t kbd[6];
-  std::string kbdText;
-  bool hasKbd = espectrumKeyboard(space, kbd, &kbdText);
-  Side out = loader, esp;
-  if (hasKbd) out.records = btWithout(out.records, kbd);
+  Side out, esp;
+  readSide(BT_PARTITION, out);
   // the identity keys for BLE (SMIR, SMER): those of ESPectrum win, the loader takes them when it
   // comes back; its own only go where ESPectrum has none
   readSide("nvs", esp);
-  for (int k = 0; k < 2; ++k) out.hasSm[k] = loader.hasSm[k] && !esp.hasSm[k];
-  if (writeSide("nvs", out, hasKbd ? kbd : nullptr)) {
-    // its joystick slots take the pads paired here
+  for (int k = 0; k < 2; ++k) out.hasSm[k] = out.hasSm[k] && !esp.hasSm[k];
+  if (writeSide("nvs", out)) {
+    // its slots (Joystick 1, Joystick 2, Keyboard) take the pads and the keyboard paired here
+    std::vector<std::string> keyboards;
+    for (int i = 0; i < knownCount; ++i) if (known[i].keyboard) keyboards.push_back(btMacText(known[i].addr));
     nvs_handle_t h;
     if (nvs_open_from_partition("nvs", space, NVS_READWRITE, &h) == ESP_OK) {
-      std::string slot[2] = { readText(h, "btGP1MAC"), readText(h, "btGP2MAC") }, was[2] = { slot[0], slot[1] };
-      btSlots(slot, out.records, kbdText);
-      static const char * const KEY[2] = { "btGP1MAC", "btGP2MAC" };
+      static const char * const KEY[3] = { "btGP1MAC", "btGP2MAC", "btKbdMAC" };
+      std::string slot[3], was[3];
+      for (int s = 0; s < 3; ++s) was[s] = slot[s] = readText(h, KEY[s]);
+      btSlots(slot, out.records, keyboards);
       bool changed = false;
-      for (int s = 0; s < 2; ++s)
+      for (int s = 0; s < 3; ++s)
         if (slot[s] != was[s] && nvs_set_str(h, KEY[s], slot[s].c_str()) == ESP_OK) changed = true;
       if (changed) nvs_commit(h);
       nvs_close(h);
-      LOG("Bluetooth pairings to ESPectrum: %d records, joystick slots %s%s%s", (int) out.records.size(),
-          slot[0].empty() ? "-" : "1", slot[1].empty() ? " -" : " 2", changed ? " (changed)" : "");
+      LOG("Bluetooth pairings to ESPectrum: %d records, slots %s %s %s%s", (int) out.records.size(),
+          slot[0].empty() ? "-" : "joy1", slot[1].empty() ? "-" : "joy2", slot[2].empty() ? "-" : "kbd", changed ? " (changed)" : "");
     }
     setShared(true);
   }
@@ -228,11 +221,11 @@ static void shareFromEspectrum(const char * space) {
   Side esp;
   readSide("nvs", esp);
   uint8_t kbd[6];
-  if (espectrumKeyboard(space, kbd)) esp.records = btWithout(esp.records, kbd);
+  bool hasKbd = espectrumKeyboard(space, kbd);
   nvs_flash_deinit_partition("nvs");
   esp.records = btKeep(esp.records, BT_ROOM);
-  if (!writeSide(BT_PARTITION, esp, nullptr)) return;
-  // the list of pads follows: names kept, a new pad named by its address until it connects here
+  if (!writeSide(BT_PARTITION, esp)) return;
+  // the list follows: names kept, a new one named by its address until it connects here
   Saved now[BT_PADS_MAX];
   int n = 0;
   for (auto const & r : esp.records) {
@@ -242,13 +235,14 @@ static void shareFromEspectrum(const char * space) {
     memcpy(now[n].addr, r.addr, 6);
     int old = find(r.addr);
     snprintf(now[n].name, sizeof(now[n].name), "%s", old >= 0 ? known[old].name : btMacText(r.addr).c_str());
+    now[n].keyboard = (old >= 0 && known[old].keyboard) || (hasKbd && !memcmp(r.addr, kbd, 6));
     ++n;
   }
   memcpy(known, now, sizeof(now));
   knownCount = n;
   save();
   setShared(false);
-  LOG("Bluetooth pairings from ESPectrum: %d records, %d pads", (int) esp.records.size(), n);
+  LOG("Bluetooth pairings from ESPectrum: %d records, %d devices", (int) esp.records.size(), n);
 }
 
 // --- in the task of BTstack
@@ -265,19 +259,25 @@ static void dropKeys(bd_addr_t addr) {
 }
 
 static void remove(int i) {  // with the lock
-  for (int j = i; j < knownCount - 1; ++j) { known[j] = known[j + 1]; seatOf[j] = seatOf[j + 1]; }
+  for (int j = i; j < knownCount - 1; ++j) { known[j] = known[j + 1]; seatOf[j] = seatOf[j + 1]; batteryOf[j] = batteryOf[j + 1]; }
   --knownCount;
 }
 
-static void release(int seat) {
-  for (int b = 0; b < PAD_BUTTONS; ++b) if (held[seat] >> b & 1) inputPadButton(seat, (PadButton) b, false);
-  held[seat] = 0;
+// what a device was let go of: its buttons or keys up
+static void release(int idx) {
+  int seat = deviceSeat[idx];
+  if (seat == 0 || seat == 1) {
+    for (int b = 0; b < PAD_BUTTONS; ++b) if (held[seat] >> b & 1) inputPadButton(seat, (PadButton) b, false);
+    held[seat] = 0;
+  } else if (seat == BT_SEAT_KEYBOARD) inputHidKeys(0, nullptr, 0);
+  deviceSeat[idx] = -1;
+  deviceBattery[idx] = 0;
 }
 
 static void onInit(int, const char **) {}
 
 static void onInitComplete() {
-  uni_virtual_device_set_enabled(false);  // the mouse some pads carry would take the seat of a pad
+  uni_virtual_device_set_enabled(false);  // the mouse some pads carry would take the place of a pad
   uni_bt_start_scanning_and_autoconnect_unsafe();
   uni_bt_allow_incoming_connections(true);
   status = BT_ON;
@@ -285,9 +285,9 @@ static void onInitComplete() {
 }
 
 static uni_error_t onDiscovered(bd_addr_t addr, const char *, uint16_t cod, uint8_t) {
-  // pads only: keyboards and mice are not used here
+  // pads and keyboards; not mice
   uint16_t minor = cod & UNI_BT_COD_MINOR_MASK;
-  if ((minor & (UNI_BT_COD_MINOR_KEYBOARD | UNI_BT_COD_MINOR_MICE)) && !(minor & (UNI_BT_COD_MINOR_GAMEPAD | UNI_BT_COD_MINOR_JOYSTICK)))
+  if ((minor & UNI_BT_COD_MINOR_MICE) && !(minor & (UNI_BT_COD_MINOR_GAMEPAD | UNI_BT_COD_MINOR_JOYSTICK | UNI_BT_COD_MINOR_KEYBOARD)))
     return UNI_ERROR_IGNORE_DEVICE;
   xSemaphoreTake(lock, portMAX_DELAY);
   bool wanted = find(addr) >= 0;
@@ -298,8 +298,17 @@ static uni_error_t onDiscovered(bd_addr_t addr, const char *, uint16_t cod, uint
 static void onConnected(uni_hid_device_t *) {}
 
 static uni_error_t onReady(uni_hid_device_t * d) {
-  int seat = uni_hid_device_get_idx_for_instance(d);
-  if (!uni_hid_device_is_gamepad(d) || seat < 0 || seat > 1) return UNI_ERROR_IGNORE_DEVICE;
+  int idx = uni_hid_device_get_idx_for_instance(d);
+  bool keyboard = uni_hid_device_is_keyboard(d);
+  if (idx < 0 || idx >= DEVICES || (!keyboard && !uni_hid_device_is_gamepad(d))) return UNI_ERROR_IGNORE_DEVICE;
+  // a pad takes pad 1 or 2, whichever is free; one keyboard at a time
+  int seat = -1;
+  for (int s : keyboard ? std::initializer_list<int>{ BT_SEAT_KEYBOARD } : std::initializer_list<int>{ 0, 1 }) {
+    bool taken = false;
+    for (int j = 0; j < DEVICES; ++j) if (j != idx && deviceSeat[j] == s) taken = true;
+    if (!taken) { seat = s; break; }
+  }
+  if (seat < 0) return UNI_ERROR_IGNORE_DEVICE;
   bd_addr_t evicted;
   bool evict = false;
   xSemaphoreTake(lock, portMAX_DELAY);
@@ -316,46 +325,77 @@ static uni_error_t onReady(uni_hid_device_t * d) {
       const char * name = uni_hid_device_has_name(d) ? d->name : bd_addr_to_str(d->conn.btaddr);
       strncpy(known[i].name, name, BT_NAME_CHARS);
       known[i].name[BT_NAME_CHARS] = 0;
+      known[i].keyboard = keyboard;
+      batteryOf[i] = -1;
       save();
       pairUntil = 0;
     }
   }
   if (i >= 0) {
     seatOf[i] = seat;
-    // a pad that came from ESPectrum is listed by its address until its name is known
+    // one that came from ESPectrum is listed by its address until its name and kind are known
     uint8_t a[6];
-    if (btMacParse(known[i].name, a) && uni_hid_device_has_name(d)) {
+    bool named = btMacParse(known[i].name, a) && uni_hid_device_has_name(d);
+    if (named) {
       strncpy(known[i].name, d->name, BT_NAME_CHARS);
       known[i].name[BT_NAME_CHARS] = 0;
+    }
+    if (named || known[i].keyboard != keyboard) {
+      known[i].keyboard = keyboard;
       save();
     }
   }
   xSemaphoreGive(lock);
   if (evict) dropKeys(evicted);
   if (i < 0) return UNI_ERROR_IGNORE_DEVICE;  // not paired here and not pairing: Bluepad32 disconnects it
-  held[seat] = 0;
-  if (d->report_parser.set_player_leds) d->report_parser.set_player_leds(d, 1 << seat);
+  deviceSeat[idx] = seat;
+  deviceBattery[idx] = 0;
+  if (seat != BT_SEAT_KEYBOARD) {
+    held[seat] = 0;
+    // the pad says it is in: its number on the lights, a short buzz
+    if (d->report_parser.set_player_leds) d->report_parser.set_player_leds(d, 1 << seat);
+    if (d->report_parser.play_dual_rumble) d->report_parser.play_dual_rumble(d, 0, 150, 160, 80);
+  }
   ++revision;
   return UNI_ERROR_SUCCESS;
 }
 
 static void onDisconnected(uni_hid_device_t * d) {
-  int seat = uni_hid_device_get_idx_for_instance(d);
+  int idx = uni_hid_device_get_idx_for_instance(d);
   xSemaphoreTake(lock, portMAX_DELAY);
   int i = find(d->conn.btaddr);
-  if (i >= 0) seatOf[i] = -1;
+  if (i >= 0) { seatOf[i] = -1; batteryOf[i] = -1; }
   xSemaphoreGive(lock);
-  if (seat >= 0 && seat <= 1) release(seat);
+  if (idx >= 0 && idx < DEVICES) release(idx);
   ++revision;
 }
 
+// the battery level as the screen shows it: in steps of 10 %, so small changes do not redraw it
+static void battery(uni_hid_device_t * d, int idx, uint8_t value) {
+  if (value == deviceBattery[idx]) return;
+  deviceBattery[idx] = value;
+  int percent = value == UNI_CONTROLLER_BATTERY_NOT_AVAILABLE ? -1 : (value - 1) * 100 / 254;
+  if (percent >= 0) percent = (percent + 5) / 10 * 10;
+  xSemaphoreTake(lock, portMAX_DELAY);
+  int i = find(d->conn.btaddr);
+  bool changed = i >= 0 && batteryOf[i] != percent;
+  if (changed) batteryOf[i] = percent;
+  xSemaphoreGive(lock);
+  if (changed) ++revision;
+}
+
 static void onData(uni_hid_device_t * d, uni_controller_t * ctl) {
-  int seat = uni_hid_device_get_idx_for_instance(d);
-  if (ctl->klass != UNI_CONTROLLER_CLASS_GAMEPAD || seat < 0 || seat > 1) return;
-  uni_gamepad_t const & g = ctl->gamepad;
-  uint16_t now = btPadMask(g.dpad, g.buttons, g.misc_buttons, g.axis_x, g.axis_y), changed = now ^ held[seat];
-  held[seat] = now;
-  for (int b = 0; b < PAD_BUTTONS; ++b) if (changed >> b & 1) inputPadButton(seat, (PadButton) b, now >> b & 1);
+  int idx = uni_hid_device_get_idx_for_instance(d);
+  if (idx < 0 || idx >= DEVICES || deviceSeat[idx] < 0) return;
+  battery(d, idx, ctl->battery);
+  int seat = deviceSeat[idx];
+  if (ctl->klass == UNI_CONTROLLER_CLASS_GAMEPAD && (seat == 0 || seat == 1)) {
+    uni_gamepad_t const & g = ctl->gamepad;
+    uint16_t now = btPadMask(g.dpad, g.buttons, g.misc_buttons, g.axis_x, g.axis_y), changed = now ^ held[seat];
+    held[seat] = now;
+    for (int b = 0; b < PAD_BUTTONS; ++b) if (changed >> b & 1) inputPadButton(seat, (PadButton) b, now >> b & 1);
+  } else if (ctl->klass == UNI_CONTROLLER_CLASS_KEYBOARD && seat == BT_SEAT_KEYBOARD)
+    inputHidKeys(ctl->keyboard.modifiers, ctl->keyboard.pressed_keys, UNI_KEYBOARD_PRESSED_KEYS_MAX);
 }
 
 static const uni_property_t * onProperty(uni_property_idx_t) { return nullptr; }
@@ -364,8 +404,8 @@ static void onOob(uni_platform_oob_event_t, void *) {}
 static void forgetNow(void *) {
   uni_hid_device_t * d = uni_hid_device_get_instance_for_address(forgetAddr);
   if (d) {
-    int seat = uni_hid_device_get_idx_for_instance(d);
-    if (seat >= 0 && seat <= 1) release(seat);
+    int idx = uni_hid_device_get_idx_for_instance(d);
+    if (idx >= 0 && idx < DEVICES) release(idx);
     uni_hid_device_disconnect(d);
     uni_hid_device_delete(d);
   }
@@ -398,6 +438,8 @@ static void task(void *) {
 void bluetoothBegin(bool wanted, bool psram, const char * espectrum) {
   lock = xSemaphoreCreateMutex();
   for (int & s : seatOf) s = -1;
+  for (int & b : batteryOf) b = -1;
+  for (int & s : deviceSeat) s = -1;
   esp_reset_reason_t reason = esp_reset_reason();
   bool crashed = guard == GUARD && (reason == ESP_RST_PANIC || reason == ESP_RST_INT_WDT || reason == ESP_RST_TASK_WDT ||
                                     reason == ESP_RST_WDT || reason == ESP_RST_BROWNOUT);
@@ -411,8 +453,11 @@ void bluetoothBegin(bool wanted, bool psram, const char * espectrum) {
     if (espectrum && shared()) shareFromEspectrum(espectrum);  // ESPectrum ran since it got them
   }
   if (status != BT_STARTING) {
-    // the 56 KB kept for the controller and the static memory of its libraries, back to the heap
+    // the 56 KB kept for the controller and the static memory of its libraries and of the host
+    // (BTstack, Bluepad32), back to the heap
     esp_bt_mem_release(ESP_BT_MODE_BTDM);
+    releasedHost = btHostMemoryRelease();
+    LOG("Bluetooth not started (status %d): %u bytes of its host given to the heap", (int) status.load(), (unsigned) releasedHost);
     return;
   }
   guard = GUARD;
@@ -430,7 +475,12 @@ void bluetoothBegin(bool wanted, bool psram, const char * espectrum) {
 }
 
 BtStatus bluetoothStatus() { return (BtStatus) status.load(); }
-int bluetoothRevision() { return revision; }
+int bluetoothRevision() {
+  // the end of a pairing that ran out is a change too
+  uint32_t until = pairUntil;
+  if (until && nowS() >= until && pairUntil.compare_exchange_strong(until, 0)) ++revision;
+  return revision;
+}
 
 int bluetoothPads(BtPad out[BT_PADS_MAX]) {
   if (!lock) return 0;
@@ -440,6 +490,8 @@ int bluetoothPads(BtPad out[BT_PADS_MAX]) {
     memcpy(out[i].addr, known[i].addr, 6);
     memcpy(out[i].name, known[i].name, sizeof(out[i].name));
     out[i].seat = seatOf[i];
+    out[i].keyboard = known[i].keyboard;
+    out[i].battery = batteryOf[i];
   }
   xSemaphoreGive(lock);
   return n;

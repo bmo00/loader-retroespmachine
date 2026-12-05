@@ -90,26 +90,26 @@ bool btMacParse(std::string const & text, uint8_t addr[6]) {
   return true;
 }
 
-void btSlots(std::string slot[2], std::vector<BtRecord> const & records, std::string const & keyboard) {
-  // the pads, newest first, each address once
-  std::vector<std::string> pads;
+void btSlots(std::string slot[3], std::vector<BtRecord> const & records, std::vector<std::string> const & keyboards) {
+  // the devices, newest first, each address once
   std::vector<BtRecord> sorted = records;
   std::stable_sort(sorted.begin(), sorted.end(), [](BtRecord const & a, BtRecord const & b) { return a.seq > b.seq; });
-  uint8_t kbd[6];
-  bool hasKbd = btMacParse(keyboard, kbd);
+  std::vector<std::string> all;
   for (auto const & r : sorted) {
-    if (hasKbd && !memcmp(r.addr, kbd, 6)) continue;
     std::string m = btMacText(r.addr);
-    if (std::find(pads.begin(), pads.end(), m) == pads.end()) pads.push_back(m);
+    if (std::find(all.begin(), all.end(), m) == all.end()) all.push_back(m);
   }
-  for (int s = 0; s < 2; ++s) {
+  auto in = [](std::vector<std::string> const & list, std::string const & m) { return std::find(list.begin(), list.end(), m) != list.end(); };
+  for (int s = 0; s < 3; ++s) {  // the text as ESPectrum writes it, or freed
     uint8_t a[6];
-    if (!btMacParse(slot[s], a) || std::find(pads.begin(), pads.end(), btMacText(a)) == pads.end()) slot[s].clear();
-    else slot[s] = btMacText(a);
+    slot[s] = btMacParse(slot[s], a) && in(all, btMacText(a)) ? btMacText(a) : "";
   }
+  if (slot[2].empty())
+    for (auto const & m : all) if (in(keyboards, m)) { slot[2] = m; break; }
   for (int s = 0; s < 2; ++s) {
+    if (in(keyboards, slot[s]) || slot[s] == slot[2]) slot[s].clear();
     if (!slot[s].empty()) continue;
-    for (auto const & m : pads)
-      if (m != slot[0] && m != slot[1]) { slot[s] = m; break; }
+    for (auto const & m : all)
+      if (!in(keyboards, m) && m != slot[2] && m != slot[0] && m != slot[1]) { slot[s] = m; break; }
   }
 }

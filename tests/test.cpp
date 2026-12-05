@@ -1,5 +1,6 @@
 // PC tests of the parts that do not depend on the ESP32: catalogue, loader.ini and card storage.
 #include "btshare.h"
+#include "hid.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -700,6 +701,26 @@ static void testOffers() {
   CHECK(o.size() == 2 && o[1].state == OFFER_ON_CARD);
 }
 
+static void testHid() {
+  HidReport a, b, c;
+  const uint8_t none[6] = {}, one[6] = { 0, 0x04, 0, 0, 0, 0 }, two[6] = { 0x05, 0x04, 0, 0, 0, 0 }, roll[6] = { 1, 1, 1, 1, 1, 1 };
+  CHECK(hidReport(0, none, 6, a) && a.count == 0);
+  CHECK(hidReport(0x02, two, 6, b) && b.count == 2 && b.modifiers == 2);
+  CHECK(!hidReport(0, roll, 6, c));
+  CHECK(hidReport(0, nullptr, 0, c) && c.count == 0);
+  std::string log;
+  auto record = [&](uint8_t usage, bool down) { char t[8]; snprintf(t, sizeof(t), "%c%02X ", down ? '+' : '-', usage); log += t; };
+  hidChanges(a, b, record);
+  CHECK(log == "+E1 +05 +04 ");  // left shift, 'b', 'a'
+  log.clear();
+  CHECK(hidReport(0, one, 6, c));
+  hidChanges(b, c, record);
+  CHECK(log == "-E1 -05 ");  // ups before downs, and 'a' stays down
+  log.clear();
+  hidChanges(c, c, record);
+  CHECK(log.empty());
+}
+
 static void testBtShare() {
   char kind = 0;
   int index = -1;
@@ -739,16 +760,20 @@ static void testBtShare() {
   CHECK(btMacText(kept[0].addr) == "98:B6:E9:00:00:06");
   CHECK(btMacParse("98:b6:e9:00:00:06", a) && a[0] == 0x98 && a[5] == 6);
   CHECK(!btMacParse("", a) && !btMacParse("98:B6:E9:00:00", a) && !btMacParse("98-B6-E9-00-00-06", a));
-  // joystick slots: a pad no longer there frees its slot, free slots take the newest pads, not the keyboard
-  std::string slot[2] = { "", "98:B6:E9:00:00:03" };
-  btSlots(slot, kept, "98:B6:E9:00:00:06");
-  CHECK(slot[0] == "98:B6:E9:00:00:05" && slot[1] == "98:B6:E9:00:00:03");
-  std::string gone[2] = { "98:B6:E9:00:00:01", "garbage" };
-  btSlots(gone, kept, "");
-  CHECK(gone[0] == "98:B6:E9:00:00:06" && gone[1] == "98:B6:E9:00:00:05");
-  std::string none[2] = { "", "" };
-  btSlots(none, std::vector<BtRecord>(), "");
-  CHECK(none[0].empty() && none[1].empty());
+  // slots of ESPectrum (joystick 1, joystick 2, keyboard): a device no longer there frees its slot,
+  // free slots take the newest pads, and a keyboard of the loader the keyboard slot
+  std::string slot[3] = { "", "98:B6:E9:00:00:03", "" };
+  btSlots(slot, kept, { "98:B6:E9:00:00:06" });
+  CHECK(slot[0] == "98:B6:E9:00:00:05" && slot[1] == "98:B6:E9:00:00:03" && slot[2] == "98:B6:E9:00:00:06");
+  std::string gone[3] = { "98:B6:E9:00:00:01", "garbage", "98:b6:e9:00:00:04" };
+  btSlots(gone, kept, {});
+  CHECK(gone[0] == "98:B6:E9:00:00:06" && gone[1] == "98:B6:E9:00:00:05" && gone[2] == "98:B6:E9:00:00:04");
+  std::string moved[3] = { "98:B6:E9:00:00:06", "", "" };  // a keyboard found in a joystick slot
+  btSlots(moved, kept, { "98:B6:E9:00:00:06" });
+  CHECK(moved[0] == "98:B6:E9:00:00:05" && moved[1] == "98:B6:E9:00:00:04" && moved[2] == "98:B6:E9:00:00:06");
+  std::string none[3] = { "", "", "" };
+  btSlots(none, std::vector<BtRecord>(), {});
+  CHECK(none[0].empty() && none[1].empty() && none[2].empty());
 }
 
 static void testPads() {
@@ -832,7 +857,7 @@ static void testTextWidths() {
     fits("bluetooth row", l, std::string(STRINGS[S_BT_PAIR][l]) + " 60 s", (300 - 44) / 6);
     fits("bluetooth row", l, STRINGS[S_BT_NONE][l], (300 - 44) / 6);
     fits("bluetooth row", l, std::string("Bluetooth ") + STRINGS[S_BT_STARTING][l], (300 - 44) / 6);
-    fits("bluetooth pad", l, std::string(STRINGS[S_BT_CONNECTED][l]) + " (2)", (300 - 44) / 6 - 24 - 1);
+    fits("bluetooth pad", l, std::string(STRINGS[S_BT_CONNECTED][l]) + " (2)", (300 - 16 - 44) / 6 - 24 - 1);  // and its battery
     fits("bluetooth pad", l, STRINGS[S_BT_NOT_CONNECTED][l], (300 - 44) / 6 - 24 - 1);
     fits("bluetooth row", l, STRINGS[S_BT_SHARE][l], (300 - 44) / 6);
     fits("bluetooth heading", l, STRINGS[S_BT_PAIRED][l], 48);
@@ -871,6 +896,7 @@ int main() {
   testOffers();
   testPads();
   testBtShare();
+  testHid();
   testTextWidths();
   printf(failures ? "%d checks failed\n" : "all tests passed\n", failures);
   return failures != 0;

@@ -1,5 +1,6 @@
 // Bluetooth pads in the menu: the controller of ESP-IDF with BTstack and Bluepad32 as the host
 // (components/btstack and components/bluepad32, tools/get_components.sh).
+// Pads (two) and a keyboard, whose keys go to the menu as those of a PS/2 one.
 // Only on boards with PSRAM and only in the menu: everywhere else it is never started and its
 // memory goes back to the heap. A pad is accepted while pairing (the Bluetooth screen) or when it
 // was paired before; its buttons arrive as those of pad 1 or 2 (pad.h, inputPadButton).
@@ -17,10 +18,13 @@ enum BtStatus {
 };
 
 enum { BT_PADS_MAX = 4, BT_NAME_CHARS = 24 };
+enum { BT_SEAT_KEYBOARD = 2 };
 struct BtPad {
   uint8_t addr[6];
   char name[BT_NAME_CHARS + 1];
-  int seat;  // connected as pad 0 or 1; -1 when it is not
+  int seat;       // connected: pad 0 or 1, or BT_SEAT_KEYBOARD; -1 when it is not
+  bool keyboard;  // a keyboard (known once it connected here, or from ESPectrum)
+  int battery;    // percent in steps of 10 while connected, -1 when not known
 };
 
 // once, at start-up. wanted: bluetooth=on and this is the menu. Without PSRAM, or when not wanted,

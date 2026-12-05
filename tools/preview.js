@@ -228,33 +228,39 @@ function options(s, sel, values, crt = false) {
   versionLabel(s);
 }
 
-// Bluetooth controllers (B), as Ui::bluetooth. pads: [name, seat or -1]; left: seconds of pairing
-function bluetooth(s, { on = true, pads = [], sel = 0, left = 0, state } = {}) {
+// Bluetooth controllers (B), as Ui::bluetooth. pads: [name, seat (-1 not connected, 2 keyboard),
+// keyboard, battery or -1]; left: seconds of pairing
+function bluetooth(s, { on = true, share = true, pads = [], sel = 0, left = 0, state } = {}) {
   s.fill(0, 0, 320, 240, BLACK);
   s.centered(160, 10, s.tr('S_H_BLUETOOTH'), AMBER);
-  s.text(26, 76, s.tr('S_BT_PAIRED'), CYAN, true);
-  if (!pads.length) s.text(44, 97, s.tr('S_BT_NONE'), GREY, true);
-  const rowY = i => i < 2 ? 34 + i * 16 : 96 + (i - 2) * 16;
-  for (let i = 0; i < 2 + pads.length; i++) {
+  s.text(26, 92, s.tr('S_BT_PAIRED'), CYAN, true);
+  if (!pads.length) s.text(44, 113, s.tr('S_BT_NONE'), GREY, true);
+  const rowY = i => i < 3 ? 34 + i * 16 : 112 + (i - 3) * 16, usable = on && state !== 'S_BT_NO_PSRAM';
+  for (let i = 0; i < 3 + pads.length; i++) {
     const y = rowY(i);
     if (i === sel) s.box(12, y - 4, 296, 16, DARK, CYAN);
     if (i === 0) {
-      checkbox(s, 26, y, on && state !== 'S_BT_NO_PSRAM');
-      s.text(44, y + 1, 'Bluetooth', on && state !== 'S_BT_NO_PSRAM' ? WHITE : GREY, true);
+      checkbox(s, 26, y, usable);
+      s.text(44, y + 1, 'Bluetooth', usable ? WHITE : GREY, true);
     } else if (i === 1) {
-      s.text(44, y + 1, s.tr('S_BT_PAIR'), on && !state ? WHITE : GREY, true);
+      checkbox(s, 26, y, usable && share);
+      s.text(44, y + 1, s.tr('S_BT_SHARE'), usable && share ? WHITE : GREY, true);
+    } else if (i === 2) {
+      s.text(44, y + 1, s.tr('S_BT_PAIR'), usable && !state ? WHITE : GREY, true);
       if (left) s.text(300 - `${left} s`.length * 6, y + 1, `${left} s`, AMBER, true);
     } else {
-      const [name, seat] = pads[i - 2], live = seat >= 0;
-      s.box(28, y + 1, 7, 7, live ? GREEN : BLACK, live ? GREEN : GREY);
+      const [name, seat, kbd, bat] = pads[i - 3], live = seat >= 0;
+      if (kbd) kbdMark(s, 26, y + 1); else padMark(s, 28, y);
       s.text(44, y + 1, name, live ? WHITE : GREY, true);
-      const t = live ? `${s.tr('S_BT_CONNECTED')} (${seat + 1})` : s.tr('S_BT_NOT_CONNECTED');
-      s.text(300 - t.length * 6, y + 1, t, live ? GREEN : GREY, true);
+      const t = !live ? s.tr('S_BT_NOT_CONNECTED') : seat === 2 ? s.tr('S_BT_CONNECTED') : `${s.tr('S_BT_CONNECTED')} (${seat + 1})`;
+      let tx = 300 - t.length * 6;
+      if (live && bat >= 0) { tx -= 16; battery(s, 289, y + 1, bat); }
+      s.text(tx, y + 1, t, live ? GREEN : GREY, true);
     }
   }
-  if (state) s.centered(160, 168, s.tr(state), state === 'S_BT_FAILED' ? RED : AMBER, true);
-  else if (left) s.centered(160, 168, s.tr('S_BT_PAIR_HINT'), AMBER, true);
-  s.centered(160, 212, s.tr(sel >= 2 ? 'S_BT_HELP_FORGET' : 'S_BT_HELP'), GREY, true);
+  if (state) s.centered(160, 190, s.tr(state), state === 'S_BT_FAILED' ? RED : AMBER, true);
+  else if (left) s.centered(160, 190, s.tr('S_BT_PAIR_HINT'), AMBER, true);
+  s.centered(160, 212, s.tr(sel >= 3 ? 'S_BT_HELP_FORGET' : 'S_BT_HELP'), GREY, true);
   versionLabel(s);
 }
 
@@ -279,7 +285,25 @@ function videoModes(s, sel, current, sync) {
 }
 
 // Screen::foot: Spectrum stripe, marks of keyboard and joysticks, board and version; video mode and site
-function foot(s, { board = 'TTGO VGA32', video = 'VGA 400x300 60Hz', keyboard = false, pads = 0 } = {}) {
+// Screen::bluetoothMark, Screen::batteryMark, Screen::padMark, Screen::keyboardMark
+function btRune(s, x, y, c) {
+  [0x08, 0x0C, 0x2A, 0x1C, 0x08, 0x1C, 0x2A, 0x0C, 0x08].forEach((r, j) => { for (let i = 0; i < 7; i++) if (r >> (6 - i) & 1) s.fill(x + i, y + j, 1, 1, c); });
+}
+function battery(s, x, y, percent) {
+  const c = percent <= 20 ? RED : percent <= 40 ? AMBER : GREEN;
+  s.box(x, y, 10, 6, BLACK, GREY); s.fill(x + 10, y + 2, 1, 2, GREY);
+  const w = Math.floor((percent * 8 + 50) / 100);
+  if (w > 0) s.fill(x + 1, y + 1, w, 4, c);
+}
+function padMark(s, x, y) { s.fill(x + 2, y, 3, 2, CYAN); s.fill(x + 3, y + 2, 1, 4, GREY); s.fill(x, y + 6, 7, 3, CYAN); s.fill(x + 5, y + 5, 1, 1, RED); }
+function kbdMark(s, x, y) {
+  s.box(x, y, 12, 7, BLACK, CYAN);
+  for (let r = 0; r < 2; r++) for (let k = 0; k < 4; k++) s.fill(x + 2 + k * 2 + r, y + 2 + r * 2, 1, 1, GREY);
+  s.fill(x + 3, y + 5, 6, 1, GREY);
+}
+
+// bt: 0 none, 1 on, 2 pairing; btConnected: devices connected
+function foot(s, { board = 'TTGO VGA32', video = 'VGA 400x300 60Hz', keyboard = false, pads = 0, bt = 0, btConnected = 0 } = {}) {
   s.fill(0, 214, 320, 26, BLACK);
   [RED, YELLOW, GREEN, CYAN].forEach((c, i) => s.fill(0, 214 + i, 320, 1, c));
   // foot: marks right-aligned before the board, which starts at x 38 on both lines
@@ -298,7 +322,13 @@ function foot(s, { board = 'TTGO VGA32', video = 'VGA 400x300 60Hz', keyboard = 
   s.text(38, 220, board, WHITE, true);
   s.text(38, 230, video, GREY, true);
   const version = 'v' + read('version.txt').toString().trim();
-  s.text(318 - version.length * 6, 220, version, GREY, true);
+  const vx = 318 - version.length * 6;
+  s.text(vx, 220, version, GREY, true);
+  if (bt) {
+    const c = bt === 2 ? AMBER : btConnected ? CYAN : GREY, x = vx - 6 - (btConnected ? 7 : 0) - 7;
+    btRune(s, x, 219, c);
+    if (btConnected) s.text(x + 9, 220, String(btConnected), c, true);
+  }
   s.text(318 - 19 * 6, 230, 'retroespmachine.com', CYAN, true);
 }
 
@@ -466,8 +496,13 @@ function versions(s, offers, sel) {
 const CUR = read('version.txt').toString().trim().replace(/-.*/, '');
 const NEXT = CUR.replace(/^(\d+)\.(\d+)\..*/, (m, a, b) => `${a}.${Number(b) + 1}.0`);
 const shots = [
-  ['16-bluetooth-es', 'es', s => bluetooth(s, { pads: [['8BitDo SN30 Pro', 0], ['Xbox Wireless Controller', -1], ['Pro Controller', 1]], sel: 3 })],
-  ['17-bluetooth-pairing-en', 'en', s => bluetooth(s, { pads: [['8BitDo SN30 Pro', 0]], sel: 1, left: 47 })],
+  ['16-bluetooth-es', 'es', s => bluetooth(s, { pads: [['8BitDo SN30 Pro', 0, false, 80], ['Xbox Wireless Controller', -1, false, -1],
+    ['Pro Controller', 1, false, 30], ['Logitech K380', 2, true, 10]], sel: 4 })],
+  ['17-bluetooth-pairing-en', 'en', s => bluetooth(s, { pads: [['8BitDo SN30 Pro', 0, false, 100]], sel: 2, left: 47 })],
+  ['20-foot-bluetooth-fr', 'fr', s => { menu(s, { sel: 0, ver: index(0, '1.4.11'), loaded: 'espectrum-1.4.11', keyboard: true, pads: 1 });
+    foot(s, { board: 'TTGO VGA32', keyboard: true, pads: 1, bt: 1, btConnected: 2 }); }],
+  ['21-foot-pairing-pt', 'pt', s => { menu(s, { sel: 0, ver: index(0, '1.4.11'), loaded: 'espectrum-1.4.11' });
+    foot(s, { board: 'ESPectrum (PSRAM)', video: 'CRT 384x288 50Hz', bt: 2 }); }],
   ['18-bluetooth-no-psram-fr', 'fr', s => bluetooth(s, { state: 'S_BT_NO_PSRAM' })],
   ['19-options-bluetooth-it', 'it', s => options(s, 11, [false, true, true, false, false, 3, 5, 3, 0, 0])],
   ['7-help-en', 'en', help],

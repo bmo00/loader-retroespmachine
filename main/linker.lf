@@ -58,3 +58,19 @@ entries:
     github (loader_net);
         loader_net_bss -> dram0_bss ALIGN(4) ALIGN(4, post) SURROUND(loader_github_bss),
         loader_net_common -> dram0_bss ALIGN(4) ALIGN(4, post) SURROUND(loader_github_common)
+
+# Bluetooth host (BTstack, Bluepad32): given to the heap where Bluetooth does not start (bt.cpp)
+
+[mapping:loader_btstack]
+archive: libbtstack.a
+entries:
+    * (loader_net);
+        loader_net_bss -> dram0_bss ALIGN(4) ALIGN(4, post) SURROUND(loaderbt_btstack_bss),
+        loader_net_common -> dram0_bss ALIGN(4) ALIGN(4, post) SURROUND(loaderbt_btstack_common)
+
+[mapping:loader_bluepad32]
+archive: libbluepad32.a
+entries:
+    * (loader_net);
+        loader_net_bss -> dram0_bss ALIGN(4) ALIGN(4, post) SURROUND(loaderbt_bluepad32_bss),
+        loader_net_common -> dram0_bss ALIGN(4) ALIGN(4, post) SURROUND(loaderbt_bluepad32_common)

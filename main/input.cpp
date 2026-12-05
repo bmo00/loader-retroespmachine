@@ -1,5 +1,6 @@
 #include "input.h"
 #include "capture.h"
+#include "hid.h"
 #include <atomic>
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -64,6 +65,61 @@ void inputPadButton(int pad, PadButton b, bool down) {
   fabgl::VirtualKey vk = keyOf(b);
   if (vk == fabgl::VK_PRINTSCREEN) { if (down) captureRequest(); }
   else if (vk != fabgl::VK_NONE) port0->injectVirtualKey(vk, down);
+}
+
+// --- Bluetooth keyboard (bt.cpp): HID usage codes to the keys of FabGL
+
+static fabgl::VirtualKey hidKey(uint8_t u, bool shift) {
+  using namespace fabgl;
+  if (u >= 0x04 && u <= 0x1D) return (VirtualKey)((shift ? VK_A : VK_a) + (u - 0x04));
+  if (u >= 0x1E && u <= 0x26) return (VirtualKey)(VK_1 + (u - 0x1E));
+  if (u >= 0x3A && u <= 0x45) return (VirtualKey)(VK_F1 + (u - 0x3A));
+  if (u >= 0x59 && u <= 0x61) return (VirtualKey)(VK_KP_1 + (u - 0x59));
+  switch (u) {
+    case 0x27: return VK_0;            case 0x28: return VK_RETURN;       case 0x29: return VK_ESCAPE;
+    case 0x2A: return VK_BACKSPACE;    case 0x2B: return VK_TAB;          case 0x2C: return VK_SPACE;
+    case 0x2D: return VK_MINUS;        case 0x2E: return VK_EQUALS;       case 0x2F: return VK_LEFTBRACKET;
+    case 0x30: return VK_RIGHTBRACKET; case 0x31: return VK_BACKSLASH;    case 0x33: return VK_SEMICOLON;
+    case 0x34: return VK_QUOTE;        case 0x35: return VK_GRAVEACCENT;  case 0x36: return VK_COMMA;
+    case 0x37: return VK_PERIOD;       case 0x38: return VK_SLASH;        case 0x39: return VK_CAPSLOCK;
+    case 0x46: return VK_PRINTSCREEN;  case 0x47: return VK_SCROLLLOCK;   case 0x48: return VK_PAUSE;
+    case 0x49: return VK_INSERT;       case 0x4A: return VK_HOME;         case 0x4B: return VK_PAGEUP;
+    case 0x4C: return VK_DELETE;       case 0x4D: return VK_END;          case 0x4E: return VK_PAGEDOWN;
+    case 0x4F: return VK_RIGHT;        case 0x50: return VK_LEFT;         case 0x51: return VK_DOWN;
+    case 0x52: return VK_UP;           case 0x53: return VK_NUMLOCK;      case 0x54: return VK_KP_DIVIDE;
+    case 0x55: return VK_KP_MULTIPLY;  case 0x56: return VK_KP_MINUS;     case 0x57: return VK_KP_PLUS;
+    case 0x58: return VK_KP_ENTER;     case 0x62: return VK_KP_0;         case 0x63: return VK_KP_PERIOD;
+    case 0x65: return VK_APPLICATION;
+    case 0xE0: return VK_LCTRL;        case 0xE1: return VK_LSHIFT;       case 0xE2: return VK_LALT;
+    case 0xE3: return VK_LGUI;         case 0xE4: return VK_RCTRL;        case 0xE5: return VK_RSHIFT;
+    case 0xE6: return VK_RALT;         case 0xE7: return VK_RGUI;
+    default:   return VK_NONE;
+  }
+}
+
+static HidReport hidLast;
+// the key each usage down went down as, to let the same one go up (shift may have changed since)
+static struct { uint8_t usage; uint16_t vk; } hidDown[HID_MAX_KEYS + 8];
+static_assert(fabgl::VK_LAST < 65536, "keys in 16 bits");
+
+void inputHidKeys(uint8_t modifiers, const uint8_t * keys, int count) {
+  HidReport now;
+  if (!port0 || !hidReport(modifiers, keys, count, now)) return;
+  bool shift = now.modifiers & (1 << (HID_LEFT_SHIFT - 0xE0) | 1 << (HID_RIGHT_SHIFT - 0xE0));
+  hidChanges(hidLast, now, [&](uint8_t usage, bool down) {
+    fabgl::VirtualKey vk = fabgl::VK_NONE;
+    if (down) {
+      vk = hidKey(usage, shift);
+      for (auto & d : hidDown) if (!d.usage) { d.usage = usage; d.vk = vk; break; }
+    } else
+      for (auto & d : hidDown) if (d.usage == usage) { vk = (fabgl::VirtualKey) d.vk; d.usage = 0; break; }
+    if (vk == fabgl::VK_NONE) return;
+    padLast = false;
+    keyboard = true;
+    if (vk == fabgl::VK_PRINTSCREEN) { if (down) captureRequest(); }
+    else port0->injectVirtualKey(vk, down);
+  });
+  hidLast = now;
 }
 
 int inputPads() { return seen; }
