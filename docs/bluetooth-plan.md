@@ -39,6 +39,31 @@ entries; the mesh, audio and dhcp sources out of the component. `ENABLE_LE_PERIP
 the static RAM from 86 to 67 KB and the binary from 774 to 742 KB. Classic only (no BLE) does not
 build with Bluepad32 4.2 and would keep the 56 KB of the controller anyway.
 
+## One app for the menu and the network transfer
+
+Measured without Bluetooth (a temporary build with the network sources linked into the loader):
+
+| | loader + network app today | one app | one app + BT (estimate) |
+|---|---|---|---|
+| binary | 383 + 951 = 1334 KB | 1009 KB | about 1350 KB |
+| room | 512 + 1344 KB | 1856 KB | 1856 KB |
+| static RAM | 13.3 / 37.9 KB | 39.5 KB | about 75 KB |
+| IRAM (of 128 KB) | 74 / 105 KB | 110 KB | about 126 KB, very tight |
+
+Without PSRAM, one app does not mean everything on at once (estimates from the free memory
+measured: 80 KB with WiFi ready, 10 KB at the lowest point of an HTTPS download, about 110 KB for
+Bluetooth):
+- menu with Bluetooth pads: possible, little left (the static RAM of the network code has to be
+  made dynamic, and zip files need 36 KB while their fingerprint is computed);
+- WiFi web transfer with Bluetooth: only with a screen without frame buffer (phase 1.4);
+- GitHub search or download (HTTPS) with Bluetooth: no, not even then.
+So the modes keep restarting into a clean memory, and Bluetooth is off in the WiFi mode.
+
+Layout: `nvs`, `otadata`, `esp0` and `ldrstate` as now; `loader` (factory) at 0x220000, 0x1D0000
+long; no `esp1`. An app cannot overwrite itself, so updating it needs `esp0` as the staging place:
+write the new app there, start it, copy it to `loader`, start `loader`; the emulator is flashed
+again at its next boot. The bootloader has to boot `esp0` if `loader` is incomplete (power cut).
+
 ## Decisions to take first
 
 1. **Licence.** Bluepad32 is Apache 2.0, but BTstack (BlueKitchen) allows redistribution "solely
